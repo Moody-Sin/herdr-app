@@ -39,7 +39,8 @@ const libCache = new Map<string, ts.SourceFile>();
 function getLibSourceFile(fileName: string): ts.SourceFile | undefined {
   const cached = libCache.get(fileName);
   if (cached) return cached;
-  const fullPath = fileName.startsWith("/") ? fileName : join(TS_LIB_DIR, fileName);
+  const libraryName = fileName.replace(/^.*[\\\\/]/, "");
+  const fullPath = join(TS_LIB_DIR, libraryName);
   try {
     const content = readFileSync(fullPath, "utf8");
     const sf = ts.createSourceFile(fileName, content, ts.ScriptTarget.ES2022, true);

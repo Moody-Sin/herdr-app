@@ -8,7 +8,9 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
-import { hc, exec, home, readTextFile, theme, props, closeOverlay } from "herdr";
+import { hc, exec, home, readTextFile, theme, translate, props, closeOverlay } from "herdr";
+
+const tr = (key, fallback, args) => typeof translate === "function" ? translate(key, args) : fallback;
 
 const I = (name) => `mods/workspace-chrome/${name}.svg`;
 const shellArg = (target) => /^[a-z0-9_@%+=:,./-]+$/i.test(target) ? target : "'" + target.replace(/'/g, "'\\''") + "'";
@@ -164,7 +166,7 @@ export default class MachineAdd extends View {
       .bg(t.blocked + "14").border_1().border_color(t.blocked + "40")
       .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(`Agents on ${m.name} stop when you disconnect`))
       .child(div().text_size(12.5).line_height("18px").text_color(t.muted)
-        .child("The server ends your programs when your last login closes, for example when your laptop sleeps."))
+        .child(tr("machine.server_warning", "The server ends your programs when your last login closes, for example when your laptop sleeps.")))
       .child(div().text_size(12.5).text_color(t.muted).child(`Run this on ${m.name} once:`))
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().min_w(0).text_size(12).text_color(t.foreground).child(command))
@@ -191,7 +193,7 @@ export default class MachineAdd extends View {
           .text_size(12.5)
           .line_height("18px")
           .text_color(t.muted)
-          .child("macOS asks on the Mac's own screen before an agent reads Desktop, Documents or Downloads, and waits until someone answers. Give herdr-core Full Disk Access there and it never asks again: in the list, press + and pick this file:"),
+          .child(tr("machine.mac_permission", "macOS asks on the Mac's own screen before an agent reads Desktop, Documents or Downloads, and waits until someone answers. Give herdr-core Full Disk Access there and it never asks again: in the list, press + and pick this file:")),
       )
       .child(div().px(8).py(4).rounded(6).bg(t.background).border_1().border_color(t.border).text_size(12).text_color(t.foreground).child(mac.core))
       .child(
@@ -219,7 +221,7 @@ export default class MachineAdd extends View {
               })
               .child(`Open the setting on ${mac.name}`),
           )
-          .when(Boolean(this.opened[target]), (el) => el.child(div().text_size(12).text_color(t.dim).child("It's open on the Mac's screen."))),
+          .when(Boolean(this.opened[target]), (el) => el.child(div().text_size(12).text_color(t.dim).child(tr("machine.open", "It's open on the Mac's screen.")))),
       );
   }
 
@@ -248,9 +250,9 @@ export default class MachineAdd extends View {
     const done = this.isAdded(target);
     const machine = this.added.find(m => m.target === target || m.name === target || m.host === target);
     const right = done
-      ? h_flex().gap(5).items_center().text_size(12).text_color(t.ansi2).child(svg(I("circle-check")).size(13)).child("Added")
+      ? h_flex().gap(5).items_center().text_size(12).text_color(t.ansi2).child(svg(I("circle-check")).size(13)).child(tr("machine.added", "Added"))
       : st === "adding"
-        ? h_flex().gap(6).items_center().text_size(12).text_color(t.muted).child(svg(I("spinner")).size(12).text_color(t.working).spin(900)).child("Connecting")
+        ? h_flex().gap(6).items_center().text_size(12).text_color(t.muted).child(svg(I("spinner")).size(12).text_color(t.working).spin(900)).child(tr("machine.connecting", "Connecting"))
         : div()
               .id(`ma-add-${target}`)
               .px(10)
@@ -266,7 +268,7 @@ export default class MachineAdd extends View {
               .cursor_pointer()
               .hover((s) => s.bg(t.hover))
               .on_click((_e, cx) => this.add(target, cx))
-              .child("Add");
+              .child(tr("machine.add", "Add"));
     const idle = !done && !st;
     return v_flex()
       .flex_none()
@@ -302,14 +304,14 @@ export default class MachineAdd extends View {
       .p(18)
       .bg(t.popover)
       .text_color(t.foreground)
-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().child("Add a machine")).child(div().id("ma-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
+      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().child(tr("machine.title", "Add a machine"))).child(div().id("ma-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
       .child(
         div()
           .pt(6)
           .text_size(12.8)
           .line_height("19px")
           .text_color(t.muted)
-          .child("A VPS, a Mac mini, a box at home: Herdr reaches it over ssh, and agents there keep running while your laptop sleeps."),
+          .child(tr("machine.description", "A VPS, a Mac mini, a box at home: Herdr reaches it over ssh, and agents there keep running while your laptop sleeps.")),
       )
       .child(div().pt(16).pb(6).text_size(11.5).font_medium().text_color(t.dim).child(hosts.length ? "From your ssh config" : "Your ssh config lists no hosts"))
       .child(
@@ -321,13 +323,13 @@ export default class MachineAdd extends View {
           .overflow_y_scroll()
           .children(
             this.hosts === null
-              ? [div().px(10).py(8).text_size(12.5).text_color(t.dim).child("Reading ~/.ssh/config…")]
+              ? [div().px(10).py(8).text_size(12.5).text_color(t.dim).child(tr("machine.reading_ssh", "Reading ~/.ssh/config…"))]
               : hosts.filter(h => !this.isAdded(h.alias)).map((h) => this.row(t, h.alias, h.alias, [h.user, h.hostname].filter(Boolean).join("@") || (h.aliases.length ? `also ${h.aliases.join(", ")}` : ""))),
           ),
       )
       .when(this.added.length > 0, el => el.child(v_flex().id("ma-added").max_h(280).min_h(0).overflow_y_scroll()
         .children(this.added.map(m => this.row(t, m.target, m.name, m.target)))))
-      .child(div().pt(14).pb(6).text_size(11.5).font_medium().text_color(t.dim).child("Or type how ssh reaches it"))
+      .child(div().pt(14).pb(6).text_size(11.5).font_medium().text_color(t.dim).child(tr("machine.type_hint", "Or type how ssh reaches it")))
       .child(
         h_flex()
           .gap(8)

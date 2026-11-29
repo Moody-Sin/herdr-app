@@ -1,14 +1,18 @@
 import { test, expect } from "bun:test";
 import { readFile } from "node:fs/promises";
 
+const locales = JSON.parse(await readFile(new URL("../defaults/locales/en-US.json", import.meta.url), "utf8"));
+// The mod asks `translate()` at load: give each instance the shipped English text.
+const translateSrc = `const translate = ((locales) => (key, args) => String(locales[key] ?? key).replace(/\{(\w+)\}/g, (w, n) => String(args?.[n] ?? w)))(${JSON.stringify(locales)});`;
 const source = (await readFile(new URL("../defaults/mods/agents/main.js", import.meta.url), "utf8"))
-  .replace(/^import .*;\n/gm, "").replace("export default class Agents", "class Agents");
+  .replace(/^import .*;\r?\n/gm, "").replace("export default class Agents", "class Agents");
+const modSource = translateSrc + source;
 
 function harness(pins: string[], globals: Record<string, unknown> = {}) {
   const data = new Map([["pins", JSON.stringify(pins)]]);
   const writes: unknown[] = [];
   const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) };
-  const Agents = new Function("View", "localStorage", "props", "run", ...Object.keys(globals), `${source}; return Agents;`)(
+  const Agents = new Function("View", "localStorage", "props", "run", ...Object.keys(globals), `${modSource}; return Agents;`)(
     class {}, storage, () => ({}), (...args: unknown[]) => writes.push(args),
     ...Object.values(globals),
   );
@@ -50,7 +54,7 @@ test("already shared pins need no write and pending writes survive restart", () 
 });
 
 test("an unnamed tab's row reads its terminal's title, not the tab number", () => {
-  const title = new Function("View", "localStorage", "props", "run", `${source}; return title;`)(class {}, {}, () => ({}), () => {});
+  const title = new Function("View", "localStorage", "props", "run", `${modSource}; return title;`)(class {}, {}, () => ({}), () => {});
   const claude = { program: { name: "claude", key: "claude" }, title: "Herdr session names" };
   expect(title({ name: "3", named: false }, claude)).toBe("Herdr session names");
   expect(title({ name: "claude", named: true }, claude)).toBe("Herdr session names");
@@ -59,7 +63,7 @@ test("an unnamed tab's row reads its terminal's title, not the tab number", () =
 });
 
 test("an empty OSC title published as the terminal address keeps the tab name", () => {
-  const title = new Function("View", `${source}; return title;`)(class {});
+  const title = new Function("View", `${modSource}; return title;`)(class {});
   for (const address of ["t2", "remote/t2"]) {
     for (const identity of [{ terminal: address }, { address }]) {
       const lead = { ...identity, program: { name: "Claude Code", key: "claude" }, title: address };
@@ -72,7 +76,7 @@ test("an empty OSC title published as the terminal address keeps the tab name", 
 });
 
 test("a title that is a folder never replaces the tab's name", () => {
-  const title = new Function("View", "localStorage", "props", "run", `${source}; return title;`)(class {}, {}, () => ({}), () => {});
+  const title = new Function("View", "localStorage", "props", "run", `${modSource}; return title;`)(class {}, {}, () => ({}), () => {});
   const claude = { program: { name: "claude", key: "claude" }, title: "Herdr session names" };
   expect(title({ name: "3", named: false }, { ...claude, title: "~/src/api" })).toBe("3");
   expect(title({ name: "3", named: false }, { ...claude, title: "/tmp" })).toBe("3");
@@ -82,7 +86,7 @@ test("a title that is a folder never replaces the tab's name", () => {
 });
 
 test("tab labels prefer the first agent, then focused terminal, then first terminal", () => {
-  const leadPanes = new Function("View", `${source}; return leadPanes;`)(class {});
+  const leadPanes = new Function("View", `${modSource}; return leadPanes;`)(class {});
   const pane = (tab: string, terminal: string, agent = false, focused = false) => ({ tab, terminal, program: { agent }, focused });
   const all = [
     { tab: "agent", focused: true }, // A mod pane has no terminal.
@@ -120,7 +124,7 @@ function textOf(node: any): string {
 
 test("a failed agent check keeps cached launchable agents and shows an error instead of missing agents", async () => {
   const menuSource = (await readFile(new URL("../defaults/mods/new-menu/main.js", import.meta.url), "utf8"))
-    .replace(/^import .*;\n/gm, "").replace("export default class NewMenu", "class NewMenu");
+    .replace(/^import .*;\r?\n/gm, "").replace("export default class NewMenu", "class NewMenu");
   const cached = [
     { key: "claude", name: "Claude Code", run: ["claude"], installed: true },
     { key: "codex", name: "Codex", run: ["codex"], installed: false },
@@ -274,7 +278,7 @@ test("a kept sub-agent's done doesn't pull its working parent above other workin
 });
 
 test("a kept sub-agent keeps its own done status; a pane-less one stays idle", () => {
-  const kidStatus = new Function("View", `${source}; return kidStatus;`)(class {});
+  const kidStatus = new Function("View", `${modSource}; return kidStatus;`)(class {});
   const listed = new Map([["t3", "done"]]);
   expect(kidStatus({ address: "t3", status: "done" }, listed)).toBe("done");
   expect(kidStatus({ address: "t4", status: "done" }, listed)).toBe("idle");
@@ -306,8 +310,8 @@ for (const width of [268, 44]) test(`the focused agent's row is marked as select
 });
 
 test("a title that opens with a bracket keeps it; each agent's own prefix still goes", () => {
-  const title = new Function("View", "localStorage", "props", "run", `${source}; return title;`)(class {}, {}, () => ({}), () => {});
-  const clean = new Function("View", "localStorage", "props", "run", `${source}; return clean;`)(class {}, {}, () => ({}), () => {});
+  const title = new Function("View", "localStorage", "props", "run", `${modSource}; return title;`)(class {}, {}, () => ({}), () => {});
+  const clean = new Function("View", "localStorage", "props", "run", `${modSource}; return clean;`)(class {}, {}, () => ({}), () => {});
   const claude = { program: { name: "claude", key: "claude" }, title: "" };
   // The reported bug: a Claude Code session renamed "[herdr] config" showed as "herdr] config".
   expect(title({ name: "3", named: false }, { ...claude, title: "[herdr] config" })).toBe("[herdr] config");
@@ -328,7 +332,7 @@ test("a title that opens with a bracket keeps it; each agent's own prefix still 
 });
 
 test("a title's leading emoji stays, a status glyph before it goes", () => {
-  const title = new Function("View", "localStorage", "props", "run", `${source}; return title;`)(class {}, {}, () => ({}), () => {});
+  const title = new Function("View", "localStorage", "props", "run", `${modSource}; return title;`)(class {}, {}, () => ({}), () => {});
   const row = (t: string) => title({ name: "3", named: false }, { program: { name: "claude", key: "claude" }, title: t });
   for (const e of ["🔴", "🟦", "✅", "❌", "⭐", "🚀", "🧠", "⚪", "🇰🇷", "👍🏽", "👨\u200d💻", "❤️", "⚙️", "#️⃣", "✋🏽"]) expect(row(`${e} login`)).toBe(`${e} login`);
   expect(row("\u2733 🟢 login")).toBe("🟢 login");

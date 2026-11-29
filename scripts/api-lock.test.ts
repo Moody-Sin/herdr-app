@@ -213,7 +213,7 @@ describe("mod API lock (Gate 2: TypeScript compiler assignability)", () => {
     ).toBe(true);
 
     const mutatedReal = releasedHerdr.replace(
-      "export interface PaneInfo {\n  pane: string;",
+      /export interface PaneInfo \{\r?\n  pane: string;/,
       "export interface PaneInfo {\n  pane: string | null;",
     );
     expect(mutatedReal).not.toBe(releasedHerdr);
@@ -613,10 +613,10 @@ describe("kitchen-sink API coverage guard (TypeScript receiver-accurate)", () =>
   test("enforces receiver identity (a call on one interface cannot satisfy another)", () => {
     const source = readFileSync(fixturePath, "utf8");
     const mutated = source
-      .replace("    this.input.tokens();\n", "")
-      .replace("    this.dock.release();\n", "")
-      .replace("    repeatingTimer.cancel();\n", "")
-      .replace("    this.asyncTask.cancel();\n", "    void this.asyncTask.cancel;\n");
+      .replace(/    this\.input\.tokens\(\);\r?\n/, "")
+      .replace(/    this\.dock\.release\(\);\r?\n/, "")
+      .replace(/    repeatingTimer\.cancel\(\);\r?\n/, "")
+      .replace(/    this\.asyncTask\.cancel\(\);\r?\n/, "    void this.asyncTask.cancel;\n");
     expect(mutated).not.toBe(source);
 
     const report = checkKitchenSinkCoverageSource(

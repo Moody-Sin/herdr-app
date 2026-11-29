@@ -158,6 +158,11 @@ those files or the generated guide. The app rewrites them on start.
   frames follow the curve. See the installed guide for the four radii,
   outside color and when the corners stay square.
 - Home defaults to `~/.config/herdr-app`; `HERDR_APP_HOME` selects another.
+- `locale` in settings.json (`"en-US"` default, or `"zh-CN"`) picks the built-in
+  interface language; Settings > Look has the same choice. Absent or unknown
+  values show English. It affects built-in text only, so do not translate
+  command names, keys, file names or the person's own mod text. Mods read
+  `settings().locale` and render built-in strings with `translate(key, args)`.
 - `worktrees.directory` in settings.json sets the shipped New worktree destination,
   e.g. `{"worktrees":{"directory":"~/Developer/worktrees"}}`. Default:
   `~/.herdr/worktrees`; checkouts use `<directory>/<repo>/<branch>` (slashes in

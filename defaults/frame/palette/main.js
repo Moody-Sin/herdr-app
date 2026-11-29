@@ -9,7 +9,10 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exists, readdir, readFile } from "fs/promises";
-import { appHome, commands, layouts, keys, run, theme, themes, settings, props, closeOverlay, openOverlay, shared, window as win } from "herdr";
+import { appHome, commands, layouts, keys, run, theme, themes, settings, translate, props, closeOverlay, openOverlay, shared, window as win } from "herdr";
+
+// A key missing from the shipped locales falls back to the English text beside it.
+const label = (key, fallback, args) => { const value = translate(key, args); return value === key ? fallback : value; };
 
 // The list keeps one height while you move: rows and group titles have fixed
 // heights, and the window shows as many as fit in LIST_H.
@@ -150,11 +153,11 @@ function entries(mods = []) {
   const mac = win()?.platform === "macos";
   const list = NAMED.filter(([n]) => known.has(n))
     .filter(([n]) => !(mac && n.startsWith("window.")))
-    .map(([name, args, group, title, words]) => ({ name, args, group, title, words }));
+    .map(([name, args, group, title, words]) => ({ name, args, group, title: label(`palette.${name}${args.direction ? `.${args.direction}` : ""}`, title), words }));
   const shown = layouts();
   for (const l of shown) {
     const t = { main: "Herdr", terminals: "Terminals", win98: "Herdr 98" }[l] ?? l.charAt(0).toUpperCase() + l.slice(1);
-    list.push({ name: "layout.switch", args: { name: l }, group: "Layout", title: `Layout: ${t}`, words: `look ${l}` });
+    list.push({ name: "layout.switch", args: { name: l }, group: "Layout", title: label("palette.layout", `Layout: ${t}`, { name: t }), words: `look ${l}` });
   }
   // `app.theme` sets the half of its theme's lightness, so only the themes
   // that can show now are offered: dark ones in a dark window, light ones in a
@@ -162,7 +165,8 @@ function entries(mods = []) {
   const dark = Boolean(settings().dark);
   for (const { name, light } of themes()) {
     if (Boolean(light) === dark || (name !== shared("layout") && shown.includes(name))) continue;
-    list.push({ name: "app.theme", args: { name }, group: "App", title: `Theme: ${name.replace(/-/g, " ")}`, words: "colors look" });
+    const shownName = name.replace(/-/g, " ");
+    list.push({ name: "app.theme", args: { name }, group: "App", title: label("palette.theme", `Theme: ${shownName}`, { name: shownName }), words: "colors look" });
   }
   // Anything new in the app shows up too, until it gets a better name here.
   const named = new Set(NAMED.map(([n]) => n));
@@ -235,7 +239,7 @@ function fuzzy(q, text) {
 export default class Palette extends View {
   init(_props, cx) {
     this.query = "";
-    this.input = InputState.new({ placeholder: "Type a command…" });
+    this.input = InputState.new({ placeholder: label("palette.placeholder", "Type a command…") });
     this.input.on("change", (_e, cx) => { this.query = this.input.value(); this.at = 0; cx.notify(); });
     this.input.on("submit", () => this.go(this.rows()[this.at]?.e));
     this.input.focus();
@@ -265,7 +269,7 @@ export default class Palette extends View {
     this.close();
     if (e.name === "mod.clone" && !e.args.name) {
       openOverlay({ mod: "prompt", kind: "dialog", width: 380, props: {
-        title: "Duplicate mod", hint: "Mod to copy; creates <name>-copy",
+        title: label("palette.duplicate_mod", "Duplicate mod"), hint: label("palette.duplicate_mod_hint", "Mod to copy; creates <name>-copy"),
         command: { name: "mod.clone", args: {} },
       } });
     } else {
@@ -281,7 +285,7 @@ export default class Palette extends View {
       const recent = this.recent.map((id) => all.find((e) => e.id === id)).filter(Boolean).slice(0, 5);
       const rest = GROUPS.slice(1).flatMap((g) => all.filter((e) => e.group === g && !recent.includes(e)));
       const others = all.filter((e) => !GROUPS.includes(e.group) && !recent.includes(e));
-      return [...recent.map((e) => ({ e, head: "Recent" })), ...[...rest, ...others].map((e) => ({ e, head: e.group }))];
+      return [...recent.map((e) => ({ e, head: label("group.Recent", "Recent") })), ...[...rest, ...others].map((e) => ({ e, head: label(`group.${e.group}`, e.group) }))];
     }
     const rank = (e) => this.recent.indexOf(e.id);
     return all
@@ -370,7 +374,7 @@ export default class Palette extends View {
           .hover((s) => s.bg(t.hover))
           .on_click(() => this.go(r.e))
           .child(div().flex_1().min_w(0).child(this.title(t, r.e.title, r.hits, on)))
-          .when(Boolean(this.query), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(r.e.group)))
+          .when(Boolean(this.query), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(label(`group.${r.e.group}`, r.e.group))))
           .when(Boolean(k), (el) => el.child(key(k))),
       );
     });
@@ -426,7 +430,7 @@ export default class Palette extends View {
                 cx.notify();
               })
               .children(fixed ? list : [v_flex().children(list)])
-          : div().px(16).py(14).text_size(13).text_color(t.dim).child(`Nothing matches "${this.query}". Places are in the picker.`),
+          : div().px(16).py(14).text_size(13).text_color(t.dim).child(label("palette.no_match", `Nothing matches "${this.query}". Places are in the picker.`, { query: this.query })),
       );
   }
 }

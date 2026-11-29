@@ -5,8 +5,11 @@ import { readFile } from "node:fs/promises";
 const source = await readFile(new URL("../defaults/frame/settings/main.js", import.meta.url), "utf8");
 // settings.json as the mod sees it through readTextFile / writeTextFile.
 const disk: { raw: string | null; writes: number; fail?: string; readFail?: string; toasts: any[] } = { raw: null, writes: 0, toasts: [] };
+const locales = JSON.parse(await readFile(new URL("../defaults/locales/en-US.json", import.meta.url), "utf8"));
 const values: Record<string, any> = {
   View: class {},
+  translate: (key: string, args?: Record<string, string | number>) =>
+    String(locales[key] ?? key).replace(/\{(\w+)\}/g, (whole: string, name: string) => String(args?.[name] ?? whole)),
   appHome: () => "/home",
   notify: (n: any) => { disk.toasts.push(n); },
   readTextFile: async () => {
@@ -22,7 +25,7 @@ const values: Record<string, any> = {
 };
 const names = [...source.matchAll(/^import \{([^}]*)\}/gm)].flatMap(m => m[1].split(",").map(n => n.trim()));
 const args = names.map(name => values[name] ?? (() => undefined));
-const Settings = new Function(...names, source.replace(/^import .*;\n/gm, "").replace("export default class Settings", "return class Settings"))(...args);
+const Settings = new Function(...names, source.replace(/^import .*;\r?\n/gm, "").replace("export default class Settings", "return class Settings"))(...args);
 
 /** Runs `edit` through the Settings window's change() on `raw`; the toasts it posts. */
 async function change(raw: string | null, edit: (q: Record<string, any>) => void, fail?: string, readFail?: string) {
@@ -40,6 +43,12 @@ test("a change writes settings.json, keeping what else it holds", async () => {
   expect(JSON.parse(disk.raw!)).toEqual({ font_size: 15, dock_bounce: true });
   expect(view.person).toEqual({ font_size: 15, dock_bounce: true });
   expect(toasts).toEqual([]);
+});
+
+test("choosing a language writes locale and keeps the rest", async () => {
+  const { view } = await change('{"font_size": 15}', (q) => (q.locale = "zh-CN"));
+  expect(JSON.parse(disk.raw!)).toEqual({ font_size: 15, locale: "zh-CN" });
+  expect(view.person.locale).toBe("zh-CN");
 });
 
 test("a broken settings.json is never written over, and says so", async () => {

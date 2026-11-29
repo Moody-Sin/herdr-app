@@ -1,9 +1,13 @@
 import { test, expect } from "bun:test";
 import { readFile } from "node:fs/promises";
 
+const locales = JSON.parse(await readFile(new URL("../defaults/locales/en-US.json", import.meta.url), "utf8"));
+// The shipped mods ask `translate()` at load: give each instance the shipped English text.
+const translateSrc = `const translate = ((locales) => (key, args) => String(locales[key] ?? key).replace(/\\{(\\w+)\\}/g, (w, n) => String(args?.[n] ?? w)))(${JSON.stringify(locales)});`;
+
 async function harness(mod: string, values: Record<string, string>) {
-  const source = (await readFile(new URL(`../defaults/mods/${mod}/main.js`, import.meta.url), "utf8"))
-    .replace(/^import .*;\n/gm, "").replace(/export default class (\w+)/, "class $1").replace(/^export /gm, "");
+  const source = translateSrc + (await readFile(new URL(`../defaults/mods/${mod}/main.js`, import.meta.url), "utf8"))
+    .replace(/^import .*;\r?\n/gm, "").replace(/export default class (\w+)/, "class $1").replace(/^export /gm, "");
   const name = { agents: "Agents", spaces: "Spaces", tabs: "Tabs" }[mod]!;
   const data = new Map(Object.entries(values));
   const globals = {

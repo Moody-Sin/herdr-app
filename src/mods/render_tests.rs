@@ -184,6 +184,14 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
     for (name, value) in values {
         module = module.function(name, move |_| Ok(to_host(&value)));
     }
+    module = module.function("translate", |a| {
+        let args = a
+            .get(1)
+            .and_then(herdr_shell::HostValue::as_object)
+            .map(|items| items.iter().filter_map(|(key, value)| value.as_str().map(|value| (key.clone(), value.to_owned()))).collect())
+            .unwrap_or_default();
+        Ok(crate::i18n::text(crate::i18n::DEFAULT_LOCALE, a.string(0)?, &args).into())
+    });
     module = module.function("feedbackPreview", |a| {
         Ok(to_host(
             &json!({"available":true,"body":{"message":a.string(0)?,"email":a.string(1)?}}),

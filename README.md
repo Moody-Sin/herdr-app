@@ -1,111 +1,85 @@
-# Herdr
+# Herdr（简体中文集成版）
 
-Herdr is a desktop app for terminals and coding agents. Keep work in spaces, see which agents need you, and leave terminals running when you close the window.
+Herdr 是一个面向终端与编码代理的桌面应用。把工作放进空间（space），一眼看出哪些代理在等你，关上窗口后终端仍在运行。
 
-## Install
+本仓库在 [herdrdev/herdr-app](https://github.com/herdrdev/herdr-app) 的源码基础上维护**简体中文界面集成**，属于个人维护的本地化分支。
 
-### Linux and macOS
+## 与上游的关系
 
-```sh
-curl -fsSL https://releases.herdr.dev/app/install.sh | sh
-```
+- 上游项目：[herdrdev/herdr-app](https://github.com/herdrdev/herdr-app)，由上游维护者开发与发布。
+- 本仓库是独立维护的简体中文集成分支，**不是上游官方仓库**，也不代表上游团队的立场、计划或质量承诺。
+- 本仓库**不与上游建立同步维护关系，也不向上游提交或推送 PR**。中文相关改动只存在于本仓库。
+- 本仓库不发布安装包，也不接管上游的下载域名、更新服务或签名流程。上游发布页上的安装包是**上游原版（英文界面）**，其中不包含本仓库的中文改动。要使用中文界面，请按下文从本仓库源码构建。
+- 上游代码按其原有许可证授权（见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES)）。本仓库的本地化改动同样遵循该许可证。
 
-Linux needs a desktop session and a working Vulkan driver. macOS builds are available for Apple Silicon; Intel Mac users can [build from source](#build-from-source). Linux builds are x86-64 and ARM64.
+## 本仓库的改动
 
-The installer adds Herdr to your apps and puts the command in `~/.local/bin`.
-Add that folder to your PATH if the installer asks.
-On macOS the app lives in `~/Applications/Herdr.app`.
-For drag-and-drop installation on Apple Silicon, download [Herdr.dmg](https://releases.herdr.dev/app/Herdr.dmg) and drag Herdr to Applications.
+- 内置界面支持英文与简体中文切换，默认英文。
+- 界面语言在设置中选择，写入 `settings.json` 的 `locale`（`en-US` 或 `zh-CN`）；未设置或值无效时回退英文。
+- 内置翻译资源随应用构建，不联网、不需要额外下载。
+- 只翻译应用自己的界面文案。终端输出、代理名称、仓库内容、文件路径，以及你自己写的 mod 文案不受影响。
+- 命令 ID、参数、配置键、布局与 mod 的文件格式保持与上游一致，现有用户数据继续可用。
 
-On macOS (Apple Silicon), you can also install with [Homebrew](https://brew.sh/):
+## 安装
 
-```sh
-brew install --cask herdr-app
-```
+本仓库不提供预编译安装包，需从源码构建（见下文「从源码构建」）。上游原版安装包请前往上游项目获取；那是不含中文改动的英文版本。
 
-### Windows
+## 使用
 
-Run in PowerShell on x64 Windows with curl and tar installed (Windows 10 1803 or newer):
+### 找到你的工作
 
-```powershell
-irm https://releases.herdr.dev/app/install.ps1 | iex
-```
+一个**空间**承载一台机器上的工作，通常是一个仓库。每个空间有若干**标签页**，标签页可以拆成多个**窗格**，把终端或 mod 面板并排放置。
 
-Herdr appears in the Start menu. The installer adds `%LOCALAPPDATA%\Programs\herdr-app` to your user PATH. Open a new terminal to pick it up.
+未命名的空间跟随其第一个终端的目录。需要长期保留的标签，再给它命名。新标签页从当前聚焦终端的目录开始。
 
-The shell and PowerShell installers download and run code. Read the [shell installer](distribution/install.sh) or [PowerShell installer](distribution/install.ps1) first if you prefer.
-They also install [herdr-core](https://github.com/herdrdev/herdr-core) if it is missing.
-The app can help install or update a core it cannot use.
+代理侧栏把各空间的代理汇总成一个列表，也包括由其他代理启动的 worker。会上报状态的代理显示为：
 
-## Find your work
+- **工作中**：仍在忙。
+- **受阻**：在等你。
+- **完成**：你看向别处时完成了。
+- **空闲**：没有在干活，或已看过的完成代理。
 
-A **space** holds work on one machine, usually in one repo. Each space has **tabs**. Split a tab into **panes** to put terminals or mod panels beside each other.
+点击代理即可查看。没有窗格的 worker 会在当前标签页之上以 **peek** 方式打开。想让它与其他工作并排，就把它保留为标签页。按住 Ctrl 点击终端文本里的活动终端地址可以 peek，macOS 上用 Cmd 点击。
 
-An unnamed space follows its first terminal's folder. Name a space or tab when you want a label that stays.
-New tabs start in the focused terminal's folder.
+`t7` 这样的地址表示与显示它的终端在同一台机器上的终端；`vps/t7` 表示另一台机器上的。
 
-The agents sidebar brings agents from your spaces into one list, including workers started by another agent.
-Agents that report status show as:
+窗口负责编排终端，核心（herdr-core）负责运行它们。关闭窗口不会终止终端；关闭窗格或标签页才会结束其中的终端。重启或核心崩溃后，保留下来的窗格会回到最后的目录。会告知终端如何恢复自身的程序（[OSC 7577](https://www.superlogical.com/rex/docs/build/program-resume)，例如 pi）会在原处重新启动；其他窗格会得到一个全新的 shell。
 
-- **Working:** still busy.
-- **Blocked:** waiting for you.
-- **Done:** finished while you were looking elsewhere.
-- **Idle:** not working, or a finished agent you have looked at.
+### 在另一台机器上工作
 
-Click an agent to see it. A worker without a pane opens in **peek**, over your tab. Keep it as a tab if you want it beside your other work.
-Ctrl-click a live terminal address in terminal text to peek at it; use Cmd-click on macOS.
-An address such as `t7` means a terminal on the same machine as the terminal showing it. `vps/t7` names one on another machine.
+在 设置 → 设备（Settings → Machines）或侧栏的「添加设备」中加入 SSH 机器。可以从 SSH 配置中选择主机，或直接输入 SSH 的连接方式。该机器上的空间把终端运行在那台机器上，而不是你的电脑上。
 
-The window arranges terminals. The core runs them.
-Closing the window leaves them running; closing a pane or tab ends its terminals.
-After a reboot or core crash, kept panes come back in their last folders.
-A program that tells the terminal how to resume it ([OSC 7577](https://www.superlogical.com/rex/docs/build/program-resume), pi does) starts again there; other panes get a fresh shell.
+每台机器在自己的核心里保存空间、标签页和拆分结构。已连接的屏幕共享该结构和实时终端，但各自保留焦点与缩放。只要远端机器和核心仍在运行，本窗口关闭或笔记本休眠都不会中断远端工作。
 
-## Work on another machine
+### 个性化
 
-Add an SSH machine from Settings → Machines or the sidebar's Add machine action.
-Pick a host from your SSH config or type how SSH reaches it.
-Spaces on that machine run their terminals there, not on your computer.
+打开命令面板按名称查找操作，或打开设置调整字体、颜色、声音等偏好。
 
-Each machine keeps its spaces, tabs and splits in its core. Connected screens share that structure and the live terminals, but keep their own focus and zoom.
-Remote work keeps running when your local window closes or your laptop sleeps, as long as the remote machine and core stay up.
+设置 → 外观还可以调整终端行高、字符宽度和滚动速度；默认都是 100%。布局可以用 `terminal_line_height`（0.8–2）、`terminal_cell_width`（0.8–2）和 `terminal_scroll_speed`（0.1–5）覆盖它们。内置布局有 Herdr、Terminals 和 Herdr 98。
 
-## Make it yours
+**布局**决定窗口如何排布；**mod** 是绘制面板、菜单与对话框的小型 JavaScript 程序。修改内置布局或 mod 的结构或代码前，先复制一份：你的副本归你所有，Herdr 启动时会更新内置版本。
 
-Open the command palette to find an action by name, or open Settings to change fonts, colors, sounds and other preferences.
-Settings > Look also adjusts terminal line height, cell width and scroll speed. All default to 100%; layouts can override them with `terminal_line_height` (0.8–2), `terminal_cell_width` (0.8–2) and `terminal_scroll_speed` (0.1–5).
-The built-in layouts include Herdr, Terminals and Herdr 98.
-A **layout** arranges the window. **Mods** are small JavaScript programs that draw its panels, menus and dialogs.
+保存个人布局、mod 或按键文件后窗口会重新加载。编辑出错时保留上一个可用版本并报告错误。
 
-Duplicate a shipped layout or mod before changing its structure or code. Your copies stay yours; Herdr updates the shipped ones on start.
-Save a personal layout, mod or key file and the window reloads it.
-A broken edit keeps the last good version and reports the error.
+Ctrl+Shift+P 显示所有命令及其按键（macOS 为 Cmd+Shift+P）。可以在 `keys.json` 中修改任意按键；格式见 [mod 指南的按键一节](defaults/AGENTS.md#keys-keysjson)，包括带类型的命名命令参数所用的 JSON 对象写法。
 
-Ctrl+Shift+P shows every command and its key (Cmd+Shift+P on macOS). Change any key in `keys.json`; see [the keys section](defaults/AGENTS.md#keys-keysjson) of the mod guide for the format, including JSON objects for named, typed command arguments.
+macOS 上 Cmd+A 选中终端的整屏与回滚内容，可直接 Cmd+C。在 vim 等备用屏应用中只选中当前屏幕。Linux 和 Windows 保留 Ctrl+A 给 shell；需要时可在 `keys.json` 中绑定 `terminal.select_all`。
 
-On macOS, Cmd+A selects the terminal's whole screen and scrollback, ready for Cmd+C.
-In vim and other alternate-screen apps, it selects only that screen.
-Linux and Windows keep Ctrl+A for the shell; bind `terminal.select_all` in `keys.json` if desired.
+[布局与 mod](docs/mods.md) · [命令](docs/commands.md)
 
-[Layouts and mods](docs/mods.md) · [Commands](docs/commands.md)
+### 更新与隐私
 
-## Updates and privacy
+从源码构建的版本不会自我更新。上游发行版会自行检查与下载更新；本仓库不参与该流程。
 
-Installed releases check for updates in the background and download a new app beside the running one. It takes over when you quit and reopen, or choose the update action. Your terminals keep running in the core.
-Settings → Updates shows what is available. What's New opens after an update; you can open it again from the command palette.
-Builds from source do not update themselves.
+发行版的用量遥测默认开启，可在 设置 → 隐私 关闭。mod 是受信任的代码，不是沙箱扩展；安装他人的 mod 前请阅读[安全与隐私](docs/security.md)。
 
-Usage telemetry is on by default in releases. Turn it off in Settings → Privacy.
-Mods are trusted code, not sandboxed extensions. Read [security and privacy](docs/security.md) before installing someone else's mod.
-
-## For agents
+### 给代理使用
 
 ```sh
 herdr-app --skill
 ```
 
-This prints the agent guide for driving the window. The herdr-core skill points agents here.
-Use herdr-core for running and coordinating programs; use the app to change what you see.
+打印驱动窗口的代理指南。herdr-core 的 skill 会指向这里。用 herdr-core 运行与协调程序，用本应用改变你看到的内容。
 
 ```sh
 herdr-app ls
@@ -113,37 +87,44 @@ herdr-app status
 herdr-app commands
 ```
 
-The first two inspect the open window. The command list also works without one.
-See the [command reference](docs/commands.md) for arguments.
+前两条查看已打开的窗口；命令列表在无窗口时也可用。参数说明见[命令参考](docs/commands.md)。
 
-## Build from source
+## 从源码构建
 
-For bugs, mod API requests and code contributions, see [Contributing](CONTRIBUTING.md).
-
-Clone this repo with its submodules. Use Rust 1.95.0 and Zig 0.16.0, the versions used in [CI](.github/workflows/ci.yml).
-Linux needs the development packages listed in that workflow.
+克隆本仓库并包含子模块，使用 Rust 1.95.0 与 Zig 0.16.0（与 [CI](.github/workflows/ci.yml) 一致）。Linux 还需要该 workflow 中列出的开发包。
 
 ```sh
-git clone --recurse-submodules https://github.com/herdrdev/herdr-app.git
+git clone --recurse-submodules <本仓库地址>
 cd herdr-app
 just build
 just test
 just install
 ```
 
-Install [just](https://github.com/casey/just) to use these recipes.
-The platform installer builds a release and adds the app to your desktop.
-On Linux it links to this checkout, so keep the checkout in place.
-Quit and reopen Herdr to use the new build.
+安装 [just](https://github.com/casey/just) 以使用这些配方。平台安装器会构建发布版本并把应用装到桌面。Linux 上它链接到当前检出目录，请保留该目录。装好后退出并重新打开 Herdr 才会用上新构建。
 
-Documentation checks also need [Bun](https://bun.sh): `just docs-check` checks generated pages and CLI examples; `just docs-generate` refreshes the reference pages.
+文档检查还需要 [Bun](https://bun.sh)：`just docs-check` 检查生成的页面与 CLI 示例，`just docs-generate` 刷新参考页面。
 
-To compare drawing changes on Windows, Linux or macOS, run the same fixed workloads against each build:
+### 语言资源与检查
+
+界面文案位于 `defaults/locales/en-US.json` 与 `defaults/locales/zh-CN.json`，两者键必须一致：
 
 ```sh
-python scripts/bench.py --bin <app executable> --set spinners --seconds 20
+bun test scripts/locales.test.ts
 ```
 
-The runner requires `hc` on PATH and uses the Python executable running the script. It prints a unique artifact folder with the run settings, counters and results, then stops its private app, terminals and core. Every set uses Python fixture programs; the default set’s TUI workload replaces historical `btop` measurements. `--only spinners` measures just the quiet native spinner scenario. `--set titles` runs eight agents whose titles spin after a prefix (`π ⠹ task`) on the main layout. Keep the window visible and the display awake, and compare the same window activity and display settings; inactive windows may draw at a lower rate. Windows records visibility, foreground activity and display Hz at each measurement boundary; other platforms mark these observations unavailable. Visibility does not establish occlusion. Draws are window render calls. Render-to-paint elapsed time stops before scene finalization, backend drawing, uploads and presentation; it is separate from OS process CPU time. Neither measures physical presentation or the FPS HUD’s derived MAX FPS.
+### 对比绘制改动
 
-`python scripts/bench_compare.py ghostty --root <artifact folder>` reuses a run’s fake agent for the macOS comparison. Benchmark checks: `python -m unittest discover -s scripts -p test_bench.py`.
+在 Windows、Linux 或 macOS 上对比绘制表现时，用相同固定负载分别运行两个构建：
+
+```sh
+python scripts/bench.py --bin <应用可执行文件> --set spinners --seconds 20
+```
+
+运行器需要 `hc` 在 PATH 中，并使用启动它的 Python。它会打印一个带运行设置、计数器与结果的独立产物目录，然后停掉自己的应用、终端与核心。每个集合都使用 Python 固定装置程序；默认集合的 TUI 负载取代了历史上的 `btop` 测量。`--only spinners` 只测安静的本地 spinner 场景；`--set titles` 在主布局上运行八个标题带前缀旋转的代理。保持窗口可见、显示器不休眠，并对比相同的窗口活动与显示设置；非活动窗口可能以更低频率绘制。Windows 在每个测量边界记录可见性、前台活动与显示刷新率，其他平台标记为不可用；可见性不能证明遮挡关系。绘制次数是窗口渲染调用次数。渲染到绘制耗时在场景最终化、后端绘制、上传与呈现之前停止，与操作系统进程 CPU 时间是两回事；两者都不衡量物理呈现或 FPS HUD 推导出的 MAX FPS。
+
+`python scripts/bench_compare.py ghostty --root <产物目录>` 会复用一次运行的假代理做 macOS 对比。基准检查：`python -m unittest discover -s scripts -p test_bench.py`。
+
+## 参与贡献
+
+本仓库只维护简体中文集成，不接受上游 PR 流程。针对上游功能、缺陷与 mod API 的反馈请提交到[上游项目](https://github.com/herdrdev/herdr-app)；针对本仓库中文界面的问题请在本仓库提出。

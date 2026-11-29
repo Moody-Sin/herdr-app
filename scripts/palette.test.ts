@@ -26,7 +26,10 @@ let dark = true;
 const home = "/home/app";
 let disk: Record<string, string> = {};
 const shipped = [["graphite", false], ["ink", false], ["moss", false], ["paper", true], ["atom-one-dark", false], ["mine-light", true], ["win98", true]];
+const locales = JSON.parse(await readFile(new URL("../defaults/locales/en-US.json", import.meta.url), "utf8"));
 const values = {
+  translate: (key: string, args?: Record<string, string | number>) =>
+    String(locales[key] ?? key).replace(/\{(\w+)\}/g, (whole: string, name: string) => String(args?.[name] ?? whole)),
   View: class {}, div: element, svg: (path: string) => { icons.push(path); return element(); }, v_flex: element, h_flex: element, Input: { new: element }, theme: () => ({}), keys: () => [], win: () => ({ platform }),
   commands: () => [
     { name: "app.theme", args: [{ name: "name", required: true }], about: "Use a theme." },
@@ -52,7 +55,7 @@ const values = {
   },
 };
 const body = source
-  .replace(/^import .*;\n/gm, "")
+  .replace(/^import .*;\r?\n/gm, "")
   .replace("export default class Palette", "class Palette")
   .replace("export async function modPalettes", "async function modPalettes");
 const { Palette, modPalettes, keyOf } = new Function(...Object.keys(values), `${body}\nreturn { Palette, modPalettes, keyOf };`)(...Object.values(values));

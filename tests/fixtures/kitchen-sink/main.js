@@ -96,6 +96,7 @@ import {
   exec,
   hc,
   home,
+  translate,
   appHome,
   checking,
   readTextFile,
@@ -431,6 +432,7 @@ export default class KitchenSink extends View {
     void appHome();
     void checking();
     playSound("done");
+    void translate("app.settings", { name: "x" });
     run("space.next");
     void machines();
     void spaces();

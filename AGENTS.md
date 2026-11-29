@@ -6,6 +6,13 @@ maintains it.
 
 If AGENTS.local.md exists, read it too: the maintainer's local rules.
 
+## i18n 集成
+- 上游仓库：https://github.com/herdrdev/herdr-app
+- 远程仓库：暂无
+仓库维护 i18n 简体中文全量集成，不推送 PR 且与上游无关。
+重构根 `README.md` 体现该仓库的改动并阐明与上游的关系规避合规问题。
+后续所有改动都全程使用简体中文。
+
 ## Compatibility
 
 Preserve compatibility with released versions and installed user data.

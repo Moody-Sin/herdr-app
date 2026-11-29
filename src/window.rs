@@ -84,6 +84,12 @@ fn is_dark(a: gpui::WindowAppearance) -> bool {
 /// A layout's theme after picking `name`: it takes the half of its own
 /// lightness; the other half stays (a single theme of the other lightness
 /// becomes that half).
+/// The current language's built-in text, with named `{placeholders}` filled in.
+pub(crate) fn tr(key: &str, args: &[(&str, &str)]) -> String {
+    let args = args.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+    crate::i18n::text(&settings::get().locale, key, &args)
+}
+
 fn with_theme(was: Option<crate::layout::ThemeChoice>, name: String) -> crate::layout::ThemeChoice {
     use crate::layout::ThemeChoice::{One, Pair};
     let light = settings::theme_is_light(&name);
@@ -2614,7 +2620,7 @@ impl AppWindow {
             }).await;
             if let Some(body) = failure {
                 let _ = this.update_in(cx, |this, window, cx| {
-                    this.open_overlay(mods::new_overlay_id(), json!({"kind":"toast", "notification":{"title":"Terminal failed to start", "body":body, "level":"error"}}), window, cx);
+                    this.open_overlay(mods::new_overlay_id(), json!({"kind":"toast", "notification":{"title":tr("window.terminal_failed", &[]), "body":body, "level":"error"}}), window, cx);
                 });
             }
         }).detach();
@@ -3188,7 +3194,7 @@ impl AppWindow {
                     }
                     let panes: usize = p.tabs.iter().map(|c| c.root.panes().len()).sum();
                     let detail = format!("{} \u{2014} {} tabs, {} terminals", self.model.space_name(p, &home()), p.tabs.len(), panes);
-                    self.confirm("Close space?", &detail, "space.close", json!({ "id": id, "confirmed": true }), window, cx);
+                    self.confirm(&tr("window.close_space_confirm", &[]), &detail, "space.close", json!({ "id": id, "confirmed": true }), window, cx);
                     return;
                 }
                 let addrs = self.model.remove_space(&id);
@@ -5133,7 +5139,7 @@ impl AppWindow {
                 .occlude().flex().items_center().gap(settings::z(8.0))
                 .child(div().id("core-update-error").flex_1().min_w_0().cursor_pointer()
                     .on_click(cx.listener(|this, _, w, cx| this.run("app.settings", json!({ "section": "updates" }), w, cx)))
-                    .child(format!("herdr-core update failed: {error} · Open Updates")))
+                    .child(tr("window.core_update_failed", &[("error", error.as_str())])))
                 .child(div().id("core-update-error-dismiss").size(settings::z(24.0)).flex_none()
                     .flex().items_center().justify_center().rounded_full().cursor_pointer()
                     .text_color(c("dim")).hover(|s| s.bg(c("raised")).text_color(c("foreground"))).child("×")
@@ -5265,7 +5271,7 @@ impl AppWindow {
         let app_version = crate::update::ready();
         let app_ready = app_version.is_some();
         let success = self.update_ready.is_none() && self.update_success;
-        let label = self.update_ready.clone().or_else(|| success.then(|| format!("Updated to {}", env!("CARGO_PKG_VERSION"))))?;
+        let label = self.update_ready.clone().or_else(|| success.then(|| tr("window.updated_to", &[("version", env!("CARGO_PKG_VERSION"))])))?;
         let dismissal = app_version.map(|v| format!("app:{v}")).unwrap_or_else(|| label.clone());
         if self.update_dismissed.as_ref() == Some(&dismissal) { return None; }
         let pill = div()
@@ -5297,11 +5303,11 @@ impl AppWindow {
                     .text_color(c("accent_foreground"))
                     .font_weight(FontWeight::SEMIBOLD)
                     .hover(|s| s.opacity(0.9))
-                    .child("Restart")
+                    .child(tr("window.restart", &[]))
                     .on_click(cx.listener(|this, _, w, cx| this.run("app.update", json!({}), w, cx))),
             ))
             .child(div().id("update-notes").px(settings::z(6.0)).cursor_pointer().text_color(c("accent"))
-                .child(if app_ready || success { "What changed" } else { "Open Updates" })
+                .child(if app_ready || success { tr("window.what_changed", &[]) } else { tr("window.open_updates", &[]) })
                 .on_click(cx.listener(move |this, _, w, cx| {
                     if success { this.update_success = false; }
                     this.run("app.settings", json!({ "section": "updates" }), w, cx);
@@ -7036,7 +7042,7 @@ mod tests {
             })
         };
         assert_eq!(popup(&view, cx), (true, true), "the popup shows its mod and holds the keyboard");
-        let note = serde_json::json!({ "kind": "toast", "notification": { "title": "Saved", "body": "", "level": "info" } });
+        let note = serde_json::json!({ "kind": "toast", "notification": { "title": super::tr("window.saved", &[]), "body": "", "level": "info" } });
         cx.update(|window, cx| view.update(cx, |this, cx| this.open_overlay("note".into(), note, window, cx)));
         let first = view.update(cx, |this, _| std::rc::Rc::downgrade(this.runtime.as_ref().unwrap()));
         cx.update(|window, cx| view.update(cx, |this, cx| this.restart_mods(window, cx)));
@@ -7505,7 +7511,7 @@ mod tests {
         let running = |cx: &mut gpui::VisualTestContext| roots.iter().filter(|r| r.read_with(cx, |r, _| r.toast_clock_running())).count();
         assert_eq!(running(cx), 0, "no toasts, no clock");
         let root = roots[0].clone();
-        cx.update(|window, cx| root.update(cx, |r, cx| r.push_toast(herdr_shell::ToastRequest::new("Saved"), window, cx)));
+        cx.update(|window, cx| root.update(cx, |r, cx| r.push_toast(herdr_shell::ToastRequest::new(super::tr("window.saved", &[])), window, cx)));
         assert_eq!(running(cx), 1, "a toast starts its root's clock, and only its");
         cx.executor().advance_clock(herdr_shell::ToastRequest::DEFAULT_TIMEOUT / 2);
         cx.run_until_parked();

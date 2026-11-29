@@ -1232,6 +1232,12 @@ fn module(inst: Instance, copy: u64) -> HostModule {
         .function("checking", |_| Ok(HostValue::Bool(checking())))
         .function("home", |_| Ok(home().to_string_lossy().into_owned().into()))
         .function("appHome", |_| Ok(app_dir().to_string_lossy().into_owned().into()))
+        .function("translate", |a| {
+            let args = a.get(1).and_then(HostValue::as_object).map(|items| {
+                items.iter().filter_map(|(key, value)| value.as_str().map(|value| (key.clone(), value.to_owned()))).collect()
+            }).unwrap_or_default();
+            Ok(HostValue::Str(crate::i18n::text(&crate::settings::get().locale, a.string(0)?, &args)))
+        })
         .function("fonts", |_| Ok(to_host(&json!(*FONTS.lock().unwrap()))))
         .function("updates", |_| Ok(to_host(&crate::update::status())))
         .function("presentUpdateNotes", |a| {
