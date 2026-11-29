@@ -75,8 +75,8 @@ export default class Desktop {
     const all = spaces();
     const badgeOf = (s) => (s.status === "blocked" ? "warn-badge" : s.status === "working" ? "hourglass" : s.status === "done" ? "check-badge" : null);
     const items = [
-      this.item(u, "computer", "computer", "My Computer", { open: () => openDialog("mycomputer", {}) }),
-      this.item(u, "bin", "bin", "Recycle Bin", { open: () => openDialog("bin", {}) }),
+      this.item(u, "computer", "computer", tr("win98.my_computer", "My Computer"), { open: () => openDialog("mycomputer", {}) }),
+      this.item(u, "bin", "bin", tr("win98.recycle_bin", "Recycle Bin"), { open: () => openDialog("bin", {}) }),
       ...all.map((s) =>
         this.item(u, s.id, s.machine ? "netfolder" : s.active ? "folder-open" : "folder", s.name, {
           selected: s.active,
@@ -84,9 +84,9 @@ export default class Desktop {
           open: () => run("space.select", { id: s.id }),
           menu: () => [
             { label: "&Open", bold: true, act: { run: ["space.select", { id: s.id }] } },
-            { label: tr("win98.new_tab", "New &Tab..."), act: { dialog: { kind: "prompt", title: tr("win98.new_tab_title", "New Tab"), text: `Type a name for the new tab in '${s.name}':`, icon: "dos", command: { name: "tab.new", args: { space: s.id } } } } },
+            { label: tr("win98.new_tab", "New &Tab..."), act: { dialog: { kind: "prompt", title: tr("win98.new_tab_title", "New Tab"), text: tr("win98.type_new_tab_in", "Type a name for the new tab in '{space}':", { space: s.name }), icon: "dos", command: { name: "tab.new", args: { space: s.id } } } } },
             { sep: true },
-            { label: tr("win98.rename", "Re&name"), act: { dialog: { kind: "prompt", title: tr("win98.rename_title", "Rename"), text: tr("win98.type_rename_space", "Type a new name for this space:"), icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } } } },
+            { label: tr("win98.rename", "Re&name..."), act: { dialog: { kind: "prompt", title: tr("win98.rename_title", "Rename"), text: tr("win98.type_rename_space", "Type a new name for this space:"), icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } } } },
             { label: "&Delete", act: { dialog: { kind: "confirm", ...closeSpaceAsk(s) } } },
             { sep: true },
             {
@@ -96,16 +96,23 @@ export default class Desktop {
                   kind: "message",
                   title: `${s.name} Properties`,
                   icon: "folder",
-                  text: `Type:  Space\nLocation:  ${s.machine ?? "This computer"}\nFolder:  ${s.folder || "~"}\nBranch:  ${s.branch ?? "(none)"}\nContains:  ${s.tabs.length} tab(s)\nStatus:  ${s.status ?? "idle"}`,
+                  text: tr("win98.space_properties", "Type:  {type}\nLocation:  {location}\nFolder:  {folder}\nBranch:  {branch}\nContains:  {tabs} tab(s)\nStatus:  {status}", {
+                    type: tr("win98.type_space", "Space"),
+                    location: s.machine ?? tr("win98.this_computer", "This computer"),
+                    folder: s.folder || "~",
+                    branch: s.branch ?? tr("win98.no_branch", "(none)"),
+                    tabs: s.tabs.length,
+                    status: s.status ?? tr("win98.idle", "idle"),
+                  }),
                 },
               },
             },
           ],
         }),
       ),
-      this.item(u, "mines", "mines", "Mines", { open: () => perform({ app: "mines" }) }),
-      this.item(u, "sol", "sol", "Solitaire", { open: () => perform({ app: "sol" }) }),
-      this.item(u, "net", "network", "Network Neighborhood", { open: () => openDialog("network", {}) }),
+      this.item(u, "mines", "mines", tr("win98.mines", "Mines"), { open: () => perform({ app: "mines" }) }),
+      this.item(u, "sol", "sol", tr("win98.solitaire", "Solitaire"), { open: () => perform({ app: "sol" }) }),
+      this.item(u, "net", "network", tr("win98.network_neighborhood", "Network Neighborhood"), { open: () => openDialog("network", {}) }),
     ];
     return root(
       u,
@@ -131,7 +138,7 @@ export default class Desktop {
             { label: tr("win98.paste_shortcut", "Paste &Shortcut"), disabled: true },
             { sep: true },
             {
-              label: tr("win98.new", "Ne&w"),
+              label: tr("win98.new", "&New"),
               sub: [
                 { label: tr("win98.space_menu", "&Space..."), icon: "folder", act: { dialog: { kind: "prompt", title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
                 { label: tr("win98.tab_menu", "&Tab..."), icon: "dos", act: { dialog: { kind: "prompt", title: tr("win98.new_tab_title", "New Tab"), text: tr("win98.type_new_tab", "Type a name for the new tab:"), icon: "dos", command: { name: "tab.new", args: {} } } } },

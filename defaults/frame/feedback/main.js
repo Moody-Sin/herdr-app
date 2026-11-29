@@ -32,7 +32,7 @@ export default class Feedback extends View {
     this.error = null;
     for (const r of results) {
       if (r.error) this.error = r.error;
-      else if (this.shots.length >= MAX_SHOTS) this.error = "Up to 3 screenshots.";
+      else if (this.shots.length >= MAX_SHOTS) this.error = translate("feedback.too_many_shots");
       else this.shots.push(r.path);
     }
   }
@@ -86,7 +86,7 @@ export default class Feedback extends View {
     return v_flex().id("feedback").track_focus(this.handle).w_full().min_h(0).h(650).bg(t.popover)
       .on_drop((e, cx) => {
         if (this.sending || this.sent) return;
-        if (this.shots.length >= MAX_SHOTS) this.error = "Up to 3 screenshots.";
+        if (this.shots.length >= MAX_SHOTS) this.error = translate("feedback.too_many_shots");
         else this.add(feedbackAttachImages(e.paths.slice(0, MAX_SHOTS - this.shots.length)));
         cx.notify();
       })

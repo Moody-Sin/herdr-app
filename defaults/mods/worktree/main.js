@@ -5,7 +5,10 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { translate, run, props, closeOverlay, theme, spaces, panes, terminals, exec, home, appHome, readTextFile } from "herdr";
 
-const tr = (key, fallback, args) => typeof translate === "function" ? translate(key, args) : fallback;
+const tr = (key, fallback, args) => {
+  const text = typeof translate === "function" ? translate(key, args) : key;
+  return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
+};
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s, all = panes()) {
@@ -152,7 +155,7 @@ export default class Worktree extends View {
           let result;
           try { result = await exec("sh", ["-c", 'printf %s "$HOME"'], { on: this.on }); } catch {}
           if (!result || result.code !== 0 || !result.stdout.trim()) result = await exec("powershell.exe", ["-NoProfile", "-Command", "[Console]::Write($HOME)"], { on: this.on });
-          if (result.code !== 0 || !result.stdout.trim()) throw new Error("Could not find the remote home folder.");
+          if (result.code !== 0 || !result.stdout.trim()) throw new Error(tr("worktree.remote_home", "Could not find the remote home folder."));
           this.userHome = result.stdout.trim().replace(/\\/g, "/");
         }
         if (!this.opening && props()?.action !== "remove") this.root = await root(this.userHome);
@@ -205,7 +208,7 @@ export default class Worktree extends View {
 
   async create() {
     const branch = this.text.trim();
-    if (!branch) return "Type a branch name.";
+    if (!branch) return tr("worktree.branch_required", "Type a branch name.");
     const path = `${this.root}/${this.repo.name}/${slug(branch)}`;
     const exists = (await git(this.repo.main, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], this.on)).ok;
     const add = exists ? ["worktree", "add", path, branch] : ["worktree", "add", "-b", branch, path, "HEAD"];
@@ -241,13 +244,13 @@ export default class Worktree extends View {
     const changed = (status.out && !this.dirty) || unpushed.some((name) => !this.unpushed.includes(name));
     this.dirty ||= status.out !== "";
     this.unpushed = [...new Set([...this.unpushed, ...unpushed])];
-    if (changed) return "It changed since this opened. Enter again removes it anyway.";
+    if (changed) return tr("worktree.changed", "It changed since this opened. Enter again removes it anyway.");
     const list = await git(this.repo.main, ["-c", "core.quotePath=false", "worktree", "list", "--porcelain"], this.on);
     if (!list.ok) return list.err || "git worktree list failed.";
     const checkout = list.out.split(/\n\n+/).map((record) => record.split("\n"))
       .find(([path]) => path === `worktree ${this.repo.top}`);
     const lock = checkout?.find((field) => field === "locked" || field.startsWith("locked "));
-    if (lock) return lock === "locked" ? "This worktree is locked." : `This worktree is locked: ${lock.slice(7)}`;
+    if (lock) return lock === "locked" ? tr("worktree.locked", "This worktree is locked.") : tr("worktree.locked_reason", "This worktree is locked: {reason}", { reason: lock.slice(7) });
 
     if (s?.id) {
       const tabs = new Set(s.tabs.map((tab) => tab.id));
@@ -257,7 +260,7 @@ export default class Worktree extends View {
     // Closing the space queues the kills. Wait for its programs to stop writing.
     const deadline = Date.now() + 10_000;
     while (this.closingTerminals?.size && terminals().some((t) => t.state === "live" && this.closingTerminals.has(t.address))) {
-      if (Date.now() >= deadline) return "The space's terminals haven't stopped yet. Press Enter to check again.";
+      if (Date.now() >= deadline) return tr("worktree.waiting", "The space's terminals haven't stopped yet. Press Enter to check again.");
       await cx.sleep(50);
     }
     const force = this.dirty || mods.length > 0;
@@ -342,7 +345,7 @@ export default class Worktree extends View {
               .child(Scrollbar.vertical("wt-list").absolute().inset_0()),
           ),
       )
-      .child(h_flex().justify_end().text_size(11).text_color(t.dim).child("\u2191\u2193 choose \u00b7 \u21b5 open \u00b7 esc close"));
+      .child(h_flex().justify_end().text_size(11).text_color(t.dim).child(tr("worktree.keys", "↑↓ choose · ↵ open · esc close")));
   }
 
   render(cx) {
@@ -351,17 +354,21 @@ export default class Worktree extends View {
     const remove = props()?.action === "remove";
     const s = this.space();
     const r = this.repo;
-    const title = remove ? `Remove worktree ${s?.name ?? ""}?` : `New worktree${r ? ` of ${r.name}` : ""}`;
+    const title = remove
+      ? tr("worktree.title_remove", "Remove worktree {name}?", { name: s?.name ?? "" })
+      : r
+        ? tr("worktree.title_new_of", "New worktree of {name}", { name: r.name })
+        : tr("worktree.title_new", "New worktree");
     const detail =
       r === undefined
         ? "…"
         : r === null
-          ? `${this.folder ? tilde(this.folder, this.userHome) : "This folder"} is not in a git repository.`
+          ? tr("worktree.not_repo", "{folder} is not in a git repository.", { folder: this.folder ? tilde(this.folder, this.userHome) : tr("worktree.this_folder", "This folder") })
           : remove
             ? !r.linked
-              ? "This is the repository's main checkout, not a worktree."
-              : `Closes the space and deletes ${tilde(r.top, this.userHome)}. The branch stays.`
-            : `A new space on a checkout in ${tilde(this.root, this.userHome)}/${r.name}/. A branch that exists is checked out; a new one starts from here.`;
+              ? tr("worktree.main_checkout", "This is the repository's main checkout, not a worktree.")
+              : tr("worktree.close_delete", "Closes the space and deletes {folder}. The branch stays.", { folder: tilde(r.top, this.userHome) })
+            : tr("worktree.new_detail", "A new space on a checkout in {root}/{name}/. A branch that exists is checked out; a new one starts from here.", { root: tilde(this.root, this.userHome), name: r.name });
     const blocked = !r || (remove && !r.linked);
     return v_flex()
       .id("worktree")
@@ -375,7 +382,7 @@ export default class Worktree extends View {
       .child(div().font_semibold().text_color(t.foreground).child(title))
       .child(div().text_color(t.muted).child(detail))
       .when(remove && this.dirty, (el) => el.child(div().text_color(t.blocked).child(tr("worktree.dirty", "It has uncommitted changes: they will be lost."))))
-      .when(remove && this.unpushed.length > 0, (el) => el.child(div().text_color(t.blocked).child(`Submodule ${this.unpushed.join(", ")} has commits that aren't pushed anywhere: they will be lost.`)))
+      .when(remove && this.unpushed.length > 0, (el) => el.child(div().text_color(t.blocked).child(tr("worktree.unpushed", "Submodule {name} has commits that aren't pushed anywhere: they will be lost.", { name: this.unpushed.join(", ") }))))
       .when(!remove && !blocked, (el) =>
         el.child(
           Input.new(this.input)

@@ -3,7 +3,10 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
 import { translate, spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window } from "herdr";
 
-const tr = (key, fallback, args) => typeof translate === "function" ? translate(key, args) : fallback;
+const tr = (key, fallback, args) => {
+  const text = typeof translate === "function" ? translate(key, args) : key;
+  return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
+};
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -66,7 +69,7 @@ async function directory(path, on) {
     // Other reparse points (OneDrive's folders) have no LinkType and are folders.
     // PowerShell reads curly single quotes as quotes too, so they're doubled like '.
     const r = await exec("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); & { param($p) @(Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Where-Object Name -ne '.git' | Select-Object -First 501 | ForEach-Object { @{ name=$_.Name; dir=($_.PSIsContainer -and (-not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not $_.LinkType -or ($_.Target -and [IO.Directory]::Exists(([IO.Path]::Combine([IO.Path]::GetDirectoryName($_.FullName), $_.Target[0])))))) } }) | ConvertTo-Json -Compress } '" + path.replace(/['‘’‚‛]/g, "$&$&") + "'"], { on });
-    if (r.code !== 0) throw new Error(r.stderr || "Cannot list this folder");
+    if (r.code !== 0) throw new Error(r.stderr || tr("files.list_failed", "Cannot list this folder"));
     const result = JSON.parse(r.stdout || "[]");
     return Array.isArray(result) ? result : [result];
   };
@@ -78,7 +81,7 @@ async function directory(path, on) {
     if (on && String(e).includes("cannot start sh: program not found")) return windowsDirectory();
     throw e;
   }
-  if (r.code !== 0) throw new Error(r.stderr || "Cannot list this folder");
+  if (r.code !== 0) throw new Error(r.stderr || tr("files.list_failed", "Cannot list this folder"));
   const fields = r.stdout.split("\0"), out = [];
   for (let i = 0; i + 1 < fields.length; i += 2) out.push({ name: fields[i + 1], dir: fields[i] === "d" });
   return out;
@@ -240,13 +243,13 @@ export default class Files extends View {
       try {
         const text = await readTextFile(`${root}/${path}`, { on });
         if (this.file !== path || !this.current(context)) return;
-        if (text === null) { this.fileError = "This file is no longer available"; return; }
-        if (text.includes("\0")) { this.fileError = "Binary file · no text preview"; return; }
+        if (text === null) { this.fileError = tr("files.gone", "This file is no longer available"); return; }
+        if (text.includes("\0")) { this.fileError = tr("files.no_preview", "Binary file · no text preview"); return; }
         const t = theme(), ext = path.includes(".") ? path.split(".").pop() : "txt";
         this.code = EditorState.new({ language: LANG[ext] ?? ext, readonly: true,
-          value: text.length > 400000 ? text.slice(0, 400000) + "\n… (file truncated)" : text,
+          value: text.length > 400000 ? text.slice(0, 400000) + "\n" + tr("files.truncated", "… (file truncated)") : text,
           syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 } });
-      } catch { if (this.file === path && this.current(context)) this.fileError = "Cannot preview this file (binary, too large, or unreadable)"; }
+      } catch { if (this.file === path && this.current(context)) this.fileError = tr("files.preview_failed", "Cannot preview this file (binary, too large, or unreadable)"); }
       finally { cx.notify(); }
     });
   }

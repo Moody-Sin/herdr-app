@@ -258,8 +258,8 @@ export default class Taskbar {
       { label: "&Help", icon: "help", act: { run: ["app.help", {}] } },
       { label: "&Run...", icon: "run", act: { dialog: { kind: "run" } } },
       { sep: true },
-      { label: `&Log Off ${userName()}...`, icon: "logoff", act: { dialog: { kind: "logoff" } } },
-      { label: tr("win98.shutdown", "Sh&ut Down..."), icon: "shutdown", act: { dialog: { kind: "shutdown" } } },
+      { label: tr("win98.log_off_user", "&Log Off {user}...", { user: userName() }), icon: "logoff", act: { dialog: { kind: "logoff" } } },
+      { label: tr("win98.shut_down_menu", "Sh&ut Down..."), icon: "shutdown", act: { dialog: { kind: "shutdown" } } },
     ];
   }
 
@@ -429,7 +429,7 @@ export default class Taskbar {
       .px(u(2))
       .children(icons)
       .child(
-        own(div().id("tray-speaker").flex_none().tooltip(mute ? "Sounds: off" : "Volume").on_click((_e, cx) => {
+        own(div().id("tray-speaker").flex_none().tooltip(mute ? tr("win98.sounds_off", "Sounds: off") : tr("win98.volume", "Volume")).on_click((_e, cx) => {
           setShared("win98.mute", !mute);
           cx.notify();
         })).child(icon(u, mute ? "speaker-mute" : "speaker", 16)),
@@ -520,7 +520,7 @@ export function closeTabAsk(s, tab) {
   return {
     title: tr("win98.close_tab", "Close Tab"),
     icon: "warning",
-    text: `Are you sure you want to close '${tab.name}'?\nIts programs will be ended.`,
+    text: tr("win98.close_tab_ask", "Are you sure you want to close '{name}'?\nIts programs will be ended.", { name: tab.name }),
     buttons: [
       { label: tr("win98.yes", "&Yes"), default: true, act: { run: ["tab.close", { id: tab.id }] } },
       { label: tr("win98.no", "&No") },
@@ -532,7 +532,7 @@ export function closeSpaceAsk(s) {
   return {
     title: tr("win98.confirm_delete", "Confirm Folder Delete"),
     icon: "warning",
-    text: `Are you sure you want to close the space '${s.name}' and all its tabs?\nEvery program in it will be ended.`,
+    text: tr("win98.close_space_ask", "Are you sure you want to close the space '{name}' and all its tabs?\nEvery program in it will be ended.", { name: s.name }),
     buttons: [
       { label: tr("win98.yes", "&Yes"), default: true, act: { run: ["space.close", { id: s.id, confirmed: true }] } },
       { label: tr("win98.no", "&No") },

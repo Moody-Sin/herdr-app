@@ -81,15 +81,15 @@ fn is_dark(a: gpui::WindowAppearance) -> bool {
     matches!(a, gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark)
 }
 
-/// A layout's theme after picking `name`: it takes the half of its own
-/// lightness; the other half stays (a single theme of the other lightness
-/// becomes that half).
 /// The current language's built-in text, with named `{placeholders}` filled in.
 pub(crate) fn tr(key: &str, args: &[(&str, &str)]) -> String {
     let args = args.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
     crate::i18n::text(&settings::get().locale, key, &args)
 }
 
+/// A layout's theme after picking `name`: it takes the half of its own
+/// lightness; the other half stays (a single theme of the other lightness
+/// becomes that half).
 fn with_theme(was: Option<crate::layout::ThemeChoice>, name: String) -> crate::layout::ThemeChoice {
     use crate::layout::ThemeChoice::{One, Pair};
     let light = settings::theme_is_light(&name);
@@ -7042,7 +7042,7 @@ mod tests {
             })
         };
         assert_eq!(popup(&view, cx), (true, true), "the popup shows its mod and holds the keyboard");
-        let note = serde_json::json!({ "kind": "toast", "notification": { "title": super::tr("window.saved", &[]), "body": "", "level": "info" } });
+        let note = serde_json::json!({ "kind": "toast", "notification": { "title": "Saved", "body": "", "level": "info" } });
         cx.update(|window, cx| view.update(cx, |this, cx| this.open_overlay("note".into(), note, window, cx)));
         let first = view.update(cx, |this, _| std::rc::Rc::downgrade(this.runtime.as_ref().unwrap()));
         cx.update(|window, cx| view.update(cx, |this, cx| this.restart_mods(window, cx)));
@@ -7511,7 +7511,7 @@ mod tests {
         let running = |cx: &mut gpui::VisualTestContext| roots.iter().filter(|r| r.read_with(cx, |r, _| r.toast_clock_running())).count();
         assert_eq!(running(cx), 0, "no toasts, no clock");
         let root = roots[0].clone();
-        cx.update(|window, cx| root.update(cx, |r, cx| r.push_toast(herdr_shell::ToastRequest::new(super::tr("window.saved", &[])), window, cx)));
+        cx.update(|window, cx| root.update(cx, |r, cx| r.push_toast(herdr_shell::ToastRequest::new("Saved"), window, cx)));
         assert_eq!(running(cx), 1, "a toast starts its root's clock, and only its");
         cx.executor().advance_clock(herdr_shell::ToastRequest::DEFAULT_TIMEOUT / 2);
         cx.run_until_parked();

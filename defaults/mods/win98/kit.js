@@ -53,14 +53,19 @@ export function unit() {
 // ---- text
 // Built-in labels use the shared locale while keeping Win98's original copy as fallback.
 export function tr(key, fallback, args) {
-  return typeof translate === "function" ? translate(key, args) : fallback;
+  const text = typeof translate === "function" ? translate(key, args) : key;
+  return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
 }
 
+/** The locale key a built-in Win98 label's English text maps to. */
+function keyOf(text) {
+  return `win98.${String(text ?? "").replace(/&/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
+}
 
 /** A label in the Win98 font. `&File` underlines the F (its access key). */
 export function label(text, o = {}) {
   const raw = String(text ?? "");
-  const s = tr(`win98.${raw.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`, raw);
+  const s = tr(keyOf(raw), raw);
 
   const amp = o.noAccess ? -1 : s.indexOf("&");
   let el;
@@ -241,7 +246,7 @@ export function control(u, id, kind, onClick, tooltip) {
     w: 16,
     h: 14,
     pad: [0, 0],
-    tooltip,
+    tooltip: tooltip ? tr(keyOf(tooltip), tooltip).replace(/&/g, "") : tooltip,
   }).flex_none();
 }
 

@@ -134,8 +134,8 @@ export default class Solitaire {
     if (cmd === "undo" && this.undo) { this.g = this.undo; this.undo = null; this.pick = this.drag = this.press = null; this.trails = []; this.stop(); this.won = false; this.begin(cx); }
     if (cmd === "options" || cmd === "deck") this.open(cmd);
     if (cmd === "exit") setApp("sol", null);
-    if (cmd === "help") openDialog("message", { title: tr("win98.solitaire_help", "Solitaire Help"), text: "Build each suit from Ace to King in the four foundations. Build the columns down in alternating colors. Only a King can fill an empty column. Click or drag cards to move them. Double-click a card to send it home." });
-    if (cmd === "about") openDialog("message", { title: tr("win98.about_solitaire", "About Solitaire"), text: "Solitaire\nHerdr 98\n\nKlondike. A little patience goes a long way." });
+    if (cmd === "help") openDialog("message", { title: tr("win98.solitaire_help", "Solitaire Help"), text: tr("win98.solitaire_help_text", "Build each suit from Ace to King in the four foundations. Build the columns down in alternating colors. Only a King can fill an empty column. Click or drag cards to move them. Double-click a card to send it home.") });
+    if (cmd === "about") openDialog("message", { title: tr("win98.about_solitaire", "About Solitaire"), text: tr("win98.about_solitaire_text", "Solitaire\nHerdr 98\n\nKlondike. A little patience goes a long way.") });
     if (cmd === "autowin") { this.g.home = Array.from({ length: 4 }, (_, s) => Array.from({ length: 13 }, (_, r) => s * 13 + r)); this.g.stock = []; this.g.waste = []; this.g.tab = Array.from({ length: 7 }, () => []); this.victory(cx); }
   }
   card(u, c, up = true, selected = false) {
@@ -148,9 +148,9 @@ export default class Solitaire {
     let body = v_flex().p(u(15)).gap(u(4));
     if (kind === "options") {
       body.child(div().font_weight(700).child(tr("win98.draw", "Draw")));
-      for (const n of [1, 3]) body.child(choice(n === 1 ? "Draw One" : "Draw Three", this.draw === n, (_e, cx) => { this.draw = n; cx.notify(); }));
+      for (const n of [1, 3]) body.child(choice(n === 1 ? tr("win98.draw_one", "Draw One") : tr("win98.draw_three", "Draw Three"), this.draw === n, (_e, cx) => { this.draw = n; cx.notify(); }));
       body.child(div().mt(u(8)).font_weight(700).child(tr("win98.scoring", "Scoring")));
-      for (const v of [true, false]) body.child(choice(v ? "Standard" : "None", this.scoring === v, (_e, cx) => { this.scoring = v; cx.notify(); }));
+      for (const v of [true, false]) body.child(choice(v ? tr("win98.standard", "Standard") : tr("win98.no_scoring", "None"), this.scoring === v, (_e, cx) => { this.scoring = v; cx.notify(); }));
     } else {
       body.child(div().child(tr("win98.select_card", "Select a card back:")));
       body.child(h_flex().gap(u(14)).children([0, 1].map(n => {
@@ -161,7 +161,7 @@ export default class Solitaire {
     body.child(h_flex().mt(u(12)).gap(u(8)).justify_end().child(button(u, "sol-ok", "OK", () => {
       setShared("win98.sol.draw", this.draw); setShared("win98.sol.scoring", this.scoring); setShared("win98.sol.deck", this.deck); closeOverlay(p.overlay);
     }, { w: 75, h: 23, default: true })).child(button(u, "sol-cancel", "Cancel", () => closeOverlay(p.overlay), { w: 75, h: 23 })));
-    return root(u, win(u, { id: "sol-dialog", title: kind === "options" ? "Options" : "Select Card Back", body, controls: [["close", () => closeOverlay(p.overlay)]], w: 336 }));
+    return root(u, win(u, { id: "sol-dialog", title: kind === "options" ? tr("win98.options_title", "Options") : tr("win98.select_card_back", "Select Card Back"), body, controls: [["close", () => closeOverlay(p.overlay)]], w: 336 }));
   }
   render(cx) {
     const u = unit();
@@ -222,7 +222,7 @@ export default class Solitaire {
     }
     if (this.drag && this.press) this.cards(this.press.loc).forEach((c, i) => table.child(this.card(u, c).absolute().left(u(this.drag.x)).top(u(this.drag.y + i * 18))));
     for (const f of this.trails) table.child(this.card(u, f.c).absolute().left(u(f.x)).top(u(f.y)));
-    const status = own(h_flex().h(u(19)).gap(u(2)).child(well(u, div().child(this.won ? "You won!" : "")).flex_1()).child(well(u, div().child(`Score: ${this.scoring ? this.g.score : 0}`)).w(u(95))).child(well(u, div().child(`Time: ${this.seconds}`)).w(u(95))));
-    return root(u, win(u, { id: "sol", title: "Solitaire", icon: icon(u, "sol", 16), controls: [["min", () => setApp("sol", "min"), "Minimize"], ["close", () => setApp("sol", null), "Close"]], menu, body: table, status, w: 602 }));
+    const status = own(h_flex().h(u(19)).gap(u(2)).child(well(u, div().child(this.won ? tr("win98.you_won", "You won!") : "")).flex_1()).child(well(u, div().child(tr("win98.score_label", "Score: {score}", { score: this.scoring ? this.g.score : 0 }))).w(u(95))).child(well(u, div().child(tr("win98.time_label", "Time: {seconds}", { seconds: this.seconds }))).w(u(95))));
+    return root(u, win(u, { id: "sol", title: tr("win98.solitaire", "Solitaire"), icon: icon(u, "sol", 16), controls: [["min", () => setApp("sol", "min"), "Minimize"], ["close", () => setApp("sol", null), "Close"]], menu, body: table, status, w: 602 }));
   }
 }

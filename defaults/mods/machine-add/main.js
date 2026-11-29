@@ -10,7 +10,10 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
 import { hc, exec, home, readTextFile, theme, translate, props, closeOverlay } from "herdr";
 
-const tr = (key, fallback, args) => typeof translate === "function" ? translate(key, args) : fallback;
+const tr = (key, fallback, args) => {
+  const text = typeof translate === "function" ? translate(key, args) : key;
+  return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
+};
 
 const I = (name) => `mods/workspace-chrome/${name}.svg`;
 const shellArg = (target) => /^[a-z0-9_@%+=:,./-]+$/i.test(target) ? target : "'" + target.replace(/'/g, "'\\''") + "'";
@@ -313,7 +316,7 @@ export default class MachineAdd extends View {
           .text_color(t.muted)
           .child(tr("machine.description", "A VPS, a Mac mini, a box at home: Herdr reaches it over ssh, and agents there keep running while your laptop sleeps.")),
       )
-      .child(div().pt(16).pb(6).text_size(11.5).font_medium().text_color(t.dim).child(hosts.length ? "From your ssh config" : "Your ssh config lists no hosts"))
+      .child(div().pt(16).pb(6).text_size(11.5).font_medium().text_color(t.dim).child(hosts.length ? tr("machine.ssh_section", "From your ssh config") : tr("machine.ssh_empty", "Your ssh config lists no hosts")))
       .child(
         v_flex()
           .id("ma-hosts")

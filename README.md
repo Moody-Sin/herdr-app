@@ -107,10 +107,10 @@ just install
 
 ### 语言资源与检查
 
-界面文案位于 `defaults/locales/en-US.json` 与 `defaults/locales/zh-CN.json`，两者键必须一致：
+界面文案位于 `defaults/locales/en-US.json` 与 `defaults/locales/zh-CN.json`，两者的键、占位符必须互相一致，且每个键都要被界面用到：
 
 ```sh
-bun test scripts/locales.test.ts
+bun test scripts/locales.test.ts scripts/win98-locales.test.ts
 ```
 
 ### 对比绘制改动

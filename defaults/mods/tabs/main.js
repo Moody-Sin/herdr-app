@@ -1,7 +1,10 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, translate, window, shared, layout, settings } from "herdr";
-const tr = (key, fallback, args) => typeof translate === "function" ? translate(key, args) : fallback;
+const tr = (key, fallback, args) => {
+  const text = typeof translate === "function" ? translate(key, args) : key;
+  return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
+};
 
 function find(node, id) {
   if (node?.id === id) return node;

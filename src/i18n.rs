@@ -78,8 +78,8 @@ mod tests {
 
     #[test]
     fn replaces_named_arguments() {
-        let args = BTreeMap::from([(String::from("name"), String::from("Herdr"))]);
-        assert_eq!(text("zh-CN", "test.hello", &args), "你好，Herdr");
+        let args = BTreeMap::from([(String::from("version"), String::from("1.2.3"))]);
+        assert_eq!(text("zh-CN", "window.updated_to", &args), "已更新到 1.2.3");
     }
 
     #[test]

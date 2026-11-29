@@ -188,7 +188,17 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
         let args = a
             .get(1)
             .and_then(herdr_shell::HostValue::as_object)
-            .map(|items| items.iter().filter_map(|(key, value)| value.as_str().map(|value| (key.clone(), value.to_owned()))).collect())
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|(key, value)| match value {
+                        herdr_shell::HostValue::Str(text) => Some((key.clone(), text.clone())),
+                        herdr_shell::HostValue::Number(number) => Some((key.clone(), number.to_string())),
+                        herdr_shell::HostValue::Bool(flag) => Some((key.clone(), flag.to_string())),
+                        _ => None,
+                    })
+                    .collect()
+            })
             .unwrap_or_default();
         Ok(crate::i18n::text(crate::i18n::DEFAULT_LOCALE, a.string(0)?, &args).into())
     });

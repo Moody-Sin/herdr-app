@@ -36,8 +36,8 @@ export default class Settings extends View {
     this.section = sections().some((s) => s.id === asked) ? asked : "look";
     this.picking = null; // "font" | "ui_font" while its list is open
     this.filter = "";
-    this.fontInput = InputState.new({ placeholder: translate("settings.search_fonts") });
-    this.fontInput.on("change", (_e, cx) => { this.filter = this.fontInput.value(); cx.notify(); });
+    this.locale = settings()?.locale;
+    this.fontInput = this.fontSearch();
     this.renameInput = InputState.new();
     this.renameInput.on("focus", (_e, cx) => { this.renameFocused = true; cx.notify(); });
     this.renameInput.on("blur", (_e, cx) => { this.renameFocused = false; cx.notify(); });
@@ -114,6 +114,13 @@ export default class Settings extends View {
       this.person = {};
       this.broken = true;
     }
+  }
+
+  // The placeholder is fixed when an input is made: follow a language change.
+  fontSearch() {
+    const input = InputState.new({ value: this.fontInput?.value() ?? "", placeholder: translate("settings.search_fonts") });
+    input.on("change", (_e, cx) => { this.filter = this.fontInput.value(); cx.notify(); });
+    return input;
   }
 
   // Changes settings.json the way an agent would: read, change, write back
@@ -508,7 +515,7 @@ export default class Settings extends View {
           this.row(
             t,
             title,
-            own(which, family, def) ? "This layout sets its own; yours shows in the others." : null,
+            own(which, family, def) ? translate("settings.layout_own") : null,
             h_flex()
               .gap(8)
               .items_center()
@@ -548,7 +555,7 @@ export default class Settings extends View {
         this.row(
           t,
           translate("settings.terminal_font_weight"),
-          own("font_weight", s.font_weight, 500) ? "This layout sets its own; yours shows in the others." : `Bold text is ${s.font_weight_bold ?? 700} (font_weight_bold in settings.json).`,
+          own("font_weight", s.font_weight, 500) ? translate("settings.layout_own") : translate("settings.bold_text", { weight: String(s.font_weight_bold ?? 700) }),
           this.stepper(t, "st-font_weight", `${s.font_weight}`, (_e, cx) => step("font_weight", s.font_weight, -100, 100, 900, cx), (_e, cx) => step("font_weight", s.font_weight, 100, 100, 900, cx)),
         ),
       )
@@ -560,7 +567,7 @@ export default class Settings extends View {
         const by = (d) => (_e, cx) => this.change((q) => (q[key] = Math.max(min, Math.min(max, Math.round(Math.round(((q[key] ?? s[key]) + d) / step) * step * 100) / 100))), cx);
         return this.row(
           t, title,
-          own(key, s[key], 1) ? "This layout sets its own; yours shows in the others." : null,
+          own(key, s[key], 1) ? translate("settings.layout_own") : null,
           this.stepper(t, `st-${key}`, `${Math.round(s[key] * 100)}%`, by(-step), by(step)),
         );
       }))
@@ -569,20 +576,41 @@ export default class Settings extends View {
   }
 
   languagePicker(t, current) {
-    return h_flex().gap(6).children(LOCALES.map(([value, label]) => this.button(t, `st-locale-${value}`, label, (_e, cx) => this.change((p) => { p.locale = value; }, cx))));
+    return h_flex()
+      .p(2)
+      .gap(2)
+      .rounded(8)
+      .border_1()
+      .border_color(t.border)
+      .bg(t.background)
+      .children(
+        LOCALES.map(([value, label]) =>
+          div()
+            .id(`st-locale-${value}`)
+            .px(12)
+            .py(4)
+            .rounded(6)
+            .text_size(13)
+            .cursor_pointer()
+            .when(current === value, (el) => el.bg(t.raised).text_color(t.foreground).border_1().border_color(t.border))
+            .when(current !== value, (el) => el.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
+            .on_click((_e, cx) => this.change((p) => { p.locale = value; }, cx))
+            .child(label),
+        ),
+      );
   }
 
   keyboard(t) {
     const choices = [
-      ["auto", "Automatic (Alt on US keyboards)"],
-      ["on", "Alt"],
-      ["off", "Types characters"],
-      ["left", "Left Option is Alt"],
-      ["right", "Right Option is Alt"],
+      ["auto", translate("settings.option_auto")],
+      ["on", translate("settings.option_alt")],
+      ["off", translate("settings.option_type")],
+      ["left", translate("settings.option_left")],
+      ["right", translate("settings.option_right")],
     ];
     return v_flex()
       .w_full()
-      .child(this.heading(t, "Option key"))
+      .child(this.heading(t, translate("settings.option_key")))
       .child(div().pb(12).text_size(13).text_color(t.dim).child(translate("settings.option_hint")))
       .children(choices.map(([value, label]) => {
         const on = (this.person.option_as_alt ?? "auto") === value;
@@ -608,9 +636,9 @@ export default class Settings extends View {
     this.machineLoading = true;
     try {
       const r = await hc(["machine", "ls", "--json"]);
-      if (r.code !== 0) throw new Error(r.stderr || r.stdout || "Couldn't read machines.");
+      if (r.code !== 0) throw new Error(r.stderr || r.stdout || translate("settings.machines_error"));
       const list = JSON.parse(r.stdout).machines;
-      if (!Array.isArray(list)) throw new Error("Couldn't read machines.");
+      if (!Array.isArray(list)) throw new Error(translate("settings.machines_error"));
       this.machineList = list.filter((m) => !m.temporary);
       this.machineError = null;
     } catch (e) {
@@ -635,10 +663,14 @@ export default class Settings extends View {
         const r = await hc(args);
         let payload = null;
         try { payload = JSON.parse(r.stdout || r.stderr); } catch {}
-        if (r.code !== 0) throw new Error(payload?.error?.message || (r.stderr || r.stdout || "It didn't work.").trim());
+        if (r.code !== 0) throw new Error(payload?.error?.message || (r.stderr || r.stdout || translate("settings.action_failed")).trim());
         const message = action === "update"
-          ? `Updated ${machine}${payload?.version ? ` to hc ${payload.version}` : ""}; its terminals kept running.`
-          : action === "rename" ? `Renamed ${machine} to ${name.trim()}.` : `Removed ${machine}; its terminals keep running there.`;
+          ? (payload?.version
+              ? translate("settings.updated_machine_to", { machine, version: payload.version })
+              : translate("settings.updated_machine", { machine }))
+          : action === "rename"
+            ? translate("settings.renamed_machine", { from: machine, to: name.trim() })
+            : translate("settings.removed_machine", { machine });
         if (action === "update") this.machineResults[machine] = { message, ok: true };
         else this.machineNotice = message;
       } catch (e) {
@@ -676,10 +708,10 @@ export default class Settings extends View {
     const color = ["connected", "online"].includes(m.state) ? t.ansi2 : ["connecting", "reconnecting"].includes(m.state) ? t.working : t.blocked;
     const result = this.machineResults[m.name];
     const controls = h_flex().gap(6).items_center();
-    if (busy) controls.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)).child(div().text_size(12).text_color(t.muted).child(busy === "update" ? "Updating…" : busy === "rename" ? "Renaming…" : "Removing…"));
+    if (busy) controls.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)).child(div().text_size(12).text_color(t.muted).child(busy === "update" ? translate("settings.machine_updating") : busy === "rename" ? translate("settings.machine_renaming") : translate("settings.machine_removing")));
     else {
-      if (this.olderCore(m.version, localVersion)) controls.child(this.button(t, `st-m-update-${m.name}`, "Update", (_e, cx) => this.machineAction(m.name, "update", cx)));
-      for (const [action, label] of [["rename", "Rename"], ["rm", "Remove"]]) {
+      if (this.olderCore(m.version, localVersion)) controls.child(this.button(t, `st-m-update-${m.name}`, translate("settings.update"), (_e, cx) => this.machineAction(m.name, "update", cx)));
+      for (const [action, label] of [["rename", translate("settings.rename")], ["rm", translate("settings.remove_short")]]) {
         controls.child(this.button(t, `st-m-${action}-${m.name}`, label, (_e, cx) => {
           this.machineEdit = { machine: m.name, action, name: m.name };
           if (action === "rename") {
@@ -697,7 +729,7 @@ export default class Settings extends View {
         .child(div().w(7).h(7).flex_none().rounded(4).bg(color))
         .child(v_flex().flex_1().min_w(0).gap(3)
           .child(div().text_size(14).text_color(t.foreground).child(m.name))
-          .child(div().text_size(12.5).text_color(t.dim).child(`${m.target ?? ""} · ${state} · ${m.version ? `hc ${m.version}` : "hc version unknown"}`)))
+          .child(div().text_size(12.5).text_color(t.dim).child(`${m.target ?? ""} · ${state} · ${m.version ? `hc ${m.version}` : translate("settings.hc_version_unknown")}`)))
         .when(m.keeps_running_after_logout === false, el => el.child(div().id(`st-m-logout-${m.name}`)
           .text_color(t.blocked).cursor_pointer().tooltip(translate("settings.disconnect_hint"))
           .on_click(() => run("mod.open", { name: "machine-add" })).child("⚠")))
@@ -735,7 +767,7 @@ export default class Settings extends View {
     return v_flex().w_full()
       .child(this.heading(t, translate("settings.machines")))
       .child(div().pb(8).text_size(12.5).line_height("18px").text_color(t.dim).child(translate("settings.machines_hint")))
-      .child(this.row(t, translate("settings.this_computer"), `Connected · ${version ? `hc ${version}` : "hc version unknown"}`, div().w(7).h(7).rounded(4).bg(t.ansi2)))
+      .child(this.row(t, translate("settings.this_computer"), `${translate("settings.connected")} · ${version ? `hc ${version}` : translate("settings.hc_version_unknown")}`, div().w(7).h(7).rounded(4).bg(t.ansi2)))
       .children((this.machineList ?? []).map((m) => this.machineRow(t, m, version)))
       .when(this.machineList === null && !this.machineError, (el) => el.child(h_flex().py(14).gap(8).items_center().child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)).child(div().text_size(12.5).text_color(t.dim).child(translate("settings.reading_machines")))))
       .when(this.machineList?.length === 0, (el) => el.child(div().py(14).text_size(12.5).text_color(t.dim).child(translate("settings.no_machines"))))
@@ -749,7 +781,7 @@ export default class Settings extends View {
   alerts(t) {
     const sounds = this.person.sounds ?? {};
     const on = sounds.enabled !== false;
-    const file = (f) => (f ? f.split(/[\\/]/).pop() : "Herdr's sound");
+    const file = (f) => (f ? f.split(/[\\/]/).pop() : translate("settings.using_herdr_sound"));
     return v_flex()
       .w_full()
       .child(this.heading(t, translate("settings.sounds")))
@@ -757,12 +789,12 @@ export default class Settings extends View {
         this.row(
           t,
           translate("settings.play_sounds"),
-          translate("settings.option_hint"),
+          translate("settings.sounds_hint"),
           this.toggle(t, "st-sounds", on, (_e, cx) => this.change((p) => (p.sounds = { ...(p.sounds ?? {}), enabled: !on }), cx)),
         ),
       )
       .child(this.row(t, translate("settings.agent_needs"), file(sounds.blocked), this.button(t, "st-play-blocked", translate("settings.play"), () => playSound("blocked"))))
-      .child(this.row(t, translate("settings.agent_finished"), file(sounds.done), this.button(t, "st-play-done", "Play", () => playSound("done"))))
+      .child(this.row(t, translate("settings.agent_finished"), file(sounds.done), this.button(t, "st-play-done", translate("settings.play"), () => playSound("done"))))
       .child(div().pt(12).text_size(12.5).line_height("18px").text_color(t.dim).child(translate("common.sounds_hint")));
   }
 
@@ -774,21 +806,22 @@ export default class Settings extends View {
       const d = new Date(secs * 1000);
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     };
-    const checked = u.checked ? ` Checked at ${at(u.checked)}.` : "";
-    const result = u.checking ? "Checking\u2026" : u.checked
-      ? `Up to date.${checked}`
-      : translate("settings.no_check");
-    // Pressed: "Checking\u2026" while it looks, then "Up to date" for a moment
+    const result = u.checking
+      ? translate("settings.checking")
+      : u.checked
+        ? translate("settings.up_to_date_checked", { time: at(u.checked) })
+        : translate("settings.no_check");
+    // Pressed: "Checking…" while it looks, then "Up to date" for a moment
     // (a find changes the row instead). One per row: an element shows once.
     const asked = this.asked && Date.now() - this.asked < 3000;
     const check = (id) =>
       !u.checks
         ? null
         : u.checking && this.asked
-          ? div().px(12).py(5).text_size(13).text_color(t.dim).child("Checking\u2026")
+          ? div().px(12).py(5).text_size(13).text_color(t.dim).child(translate("settings.checking"))
           : asked && u.checked && !u.checking
-            ? div().px(12).py(5).text_size(13).text_color(t.ansi2).child("\u2713 Up to date")
-            : this.button(t, id, "Check now", (_e, cx) => {
+            ? div().px(12).py(5).text_size(13).text_color(t.ansi2).child(translate("settings.up_to_date"))
+            : this.button(t, id, translate("settings.check_now"), (_e, cx) => {
                 this.asked = Date.now();
                 run("app.check_updates");
                 cx.notify();
@@ -796,27 +829,27 @@ export default class Settings extends View {
     const primary = (id, label, f) =>
       div().id(id).px(12).py(5).rounded(7).cursor_pointer().bg(t.accent).text_color(t.accent_foreground).text_size(13).font_semibold().hover((s) => s.opacity(0.9)).on_click(f).child(label);
     const app = !u.app.updates
-      ? ["A build from source: it updates with git, not here.", null]
+      ? [translate("settings.source_build"), null]
       : u.app.ready
-        ? [`${u.app.ready} is ready. Restart to switch now; it also switches when you quit.`, primary("st-app-update", "Restart to update", () => run("app.update"))]
+        ? [translate("settings.app_ready", { version: u.app.ready }), primary("st-app-update", translate("settings.restart_to_update"), () => run("app.update"))]
         : [result, check("st-check-app")];
     const c = u.core;
     const core = c.managed
-      ? [`Managed by ${c.managed}: update it there.${c.ready ? ` ${c.ready} is available.` : ""}`, u.checks ? check("st-check-core") : null]
+      ? [translate("settings.managed_by", { manager: c.managed }) + (c.ready ? ` ${translate("settings.available", { version: c.ready })}` : ""), u.checks ? check("st-check-core") : null]
       : c.updating
-        ? ["Updating\u2026 your terminals keep running.", null]
+        ? [translate("settings.updating_terminals"), null]
         : c.error
-          ? [`The update failed: ${c.error}`, primary("st-core-retry", "Try again", () => run("app.update_core"))]
+          ? [translate("settings.update_failed", { error: c.error }), primary("st-core-retry", translate("settings.try_again"), () => run("app.update_core"))]
           : c.ready
-            ? [`${c.ready} is ready. Your terminals keep running through it.`, primary("st-core-update", "Update herdr-core", () => run("app.update_core"))]
+            ? [translate("settings.core_ready", { version: c.ready }), primary("st-core-update", translate("settings.update_core"), () => run("app.update_core"))]
             : u.checks
               ? [result, check("st-check-core")]
-              : ["Not checked: a build from source looks for no updates.", null];
+              : [translate("settings.not_checked_source"), null];
     return v_flex()
       .w_full()
       .child(this.heading(t, "Herdr"))
       .child(this.row(t, `Herdr ${u.app.version}`, app[0], h_flex().gap(8).flex_none()
-        .child(this.button(t, "st-whats-new", "What's new", () => { closeOverlay(props()?.overlay); run("app.whats_new"); }))
+        .child(this.button(t, "st-whats-new", translate("settings.whats_new"), () => { closeOverlay(props()?.overlay); run("app.whats_new"); }))
         .when(Boolean(app[1]), (el) => el.child(app[1]))))
       .child(div().h(18))
       .child(this.heading(t, "herdr-core"))
@@ -854,15 +887,15 @@ export default class Settings extends View {
     const s = telemetry();
     const on = s ? s.setting : this.person.telemetry !== false;
     const at = (secs) => new Date(secs * 1000).toLocaleString();
-    const why = s?.off_because ? `Off for now: ${s.off_because} is set where Herdr started.` : null;
+    const why = s?.off_because ? translate("settings.off_for_now", { reason: s.off_because }) : null;
     const body = v_flex()
       .w_full()
-      .child(this.heading(t, "Usage data"))
+      .child(this.heading(t, translate("settings.usage_data")))
       .child(
         this.row(
           t,
-          "Share anonymous usage data",
-          why ?? "Once a day: which agents and features you use, how many spaces and tabs, your system and Herdr's version. Never what's in your terminals, never names of files, folders or projects.",
+          translate("settings.share_usage"),
+          why ?? translate("settings.usage_about"),
           this.toggle(t, "st-telemetry", on, (_e, cx) =>
             this.change((p) => {
               if (on) p.telemetry = false;
@@ -874,9 +907,9 @@ export default class Settings extends View {
       .child(
         this.row(
           t,
-          "What we send",
-          s && !s.sends ? "This build never sends: it's built from source. You can still see what a release would send." : "Exactly what leaves your computer, word for word.",
-          this.button(t, "st-telemetry-show", this.showData ? "Hide" : "Show", (_e, cx) => {
+          translate("settings.what_we_send"),
+          s && !s.sends ? translate("settings.never_sends") : translate("settings.exactly_this"),
+          this.button(t, "st-telemetry-show", this.showData ? translate("settings.hide") : translate("settings.show"), (_e, cx) => {
             this.showData = !this.showData;
             cx.notify();
           }),
@@ -885,15 +918,19 @@ export default class Settings extends View {
     if (!this.showData) return body;
     if (!s?.enabled) return body.child(div().pt(14).text_size(13).text_color(t.dim).child(translate("settings.telemetry_off")));
     return body
-      .children(s.queued.map((r, i) => this.report(t, `st-tq-${i}`, `Waiting to send: ${r.day}`, "Sent as is, soon.", r)))
-      .when(Boolean(s.draft), (el) => el.child(this.report(t, "st-td", "Today so far", "A draft: it changes until the day ends (UTC), then goes out once.", s.draft)))
-      .when(Boolean(s.last_sent), (el) => el.child(this.report(t, "st-tl", `Last sent: ${s.last_sent.report.day}`, `Sent ${at(s.last_sent.at)}.`, s.last_sent.report)));
+      .children(s.queued.map((r, i) => this.report(t, `st-tq-${i}`, translate("settings.waiting_to_send", { day: r.day }), translate("settings.sent_as_is"), r)))
+      .when(Boolean(s.draft), (el) => el.child(this.report(t, "st-td", translate("settings.today_so_far"), translate("settings.draft_note"), s.draft)))
+      .when(Boolean(s.last_sent), (el) => el.child(this.report(t, "st-tl", translate("settings.last_sent", { day: s.last_sent.report.day }), translate("settings.sent_at", { time: at(s.last_sent.at) }), s.last_sent.report)));
   }
 
   // ----------------------------------------------------------------------
 
   render(cx) {
     const t = theme();
+    if (settings()?.locale !== this.locale) {
+      this.locale = settings()?.locale;
+      this.fontInput = this.fontSearch();
+    }
     const u = updates();
     const waiting = Boolean(u.app.ready || (u.core.ready && !u.core.managed));
     const nav = v_flex()

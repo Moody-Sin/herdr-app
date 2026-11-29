@@ -24,18 +24,20 @@ import {
 import { userName } from "./taskbar.js";
 
 const KIND_TITLE = {
-  run: "Run",
-  shutdown: "Shut Down Herdr",
-  logoff: "Log Off Herdr",
-  about: "About Herdr 98",
-  taskman: "Close Program",
-  display: "Display Properties",
-  datetime: "Date/Time Properties",
-  welcome: "Welcome to Herdr 98",
-  mycomputer: "My Computer",
-  network: "Network Neighborhood",
-  bin: "Recycle Bin",
+  run: () => tr("win98.title_run", "Run"),
+  shutdown: () => tr("win98.title_shutdown", "Shut Down Herdr"),
+  logoff: () => tr("win98.title_logoff", "Log Off Herdr"),
+  about: () => tr("win98.title_about", "About Herdr 98"),
+  taskman: () => tr("win98.title_taskman", "Close Program"),
+  display: () => tr("win98.title_display", "Display Properties"),
+  datetime: () => tr("win98.title_datetime", "Date/Time Properties"),
+  welcome: () => tr("win98.title_welcome", "Welcome to Herdr 98"),
+  mycomputer: () => tr("win98.my_computer", "My Computer"),
+  network: () => tr("win98.title_network", "Network Neighborhood"),
+  bin: () => tr("win98.recycle_bin", "Recycle Bin"),
 };
+
+const locale = () => settings()?.locale ?? "en-US";
 
 function lines(text) {
   return String(text ?? "")
@@ -125,10 +127,9 @@ export default class Dialog {
             .text_size(u(32))
             .line_height(`${u(40)}px`)
             .text_color("#ff9c00")
-            .child(tr("win98.safe_shutdown", "It's now safe to turn off your computer."))
-            .child(""),
+            .children(lines(tr("win98.safe_shutdown", "It's now safe to turn off\nyour computer."))),
         );
-    const msg = this.p.mode === "shutdown" || this.stage === 0 ? "Herdr is shutting down..." : "Starting Herdr 98...";
+    const msg = this.p.mode === "shutdown" || this.stage === 0 ? tr("win98.shutting_down", "Herdr is shutting down...") : tr("win98.starting_herdr_98", "Starting Herdr 98...");
     return div()
       .size_full()
       .relative()
@@ -341,7 +342,7 @@ export default class Dialog {
               .gap(u(10))
               .flex_wrap()
               .children([null, ...this.machines.map((m) => m.name)].map((m, i) =>
-                this.radio(u, `m${i}`, m ?? "This computer", this.machine === m, () => (this.machine = m)),
+                this.radio(u, `m${i}`, m ?? tr("win98.this_computer", "This computer"), this.machine === m, () => (this.machine = m)),
               )),
           )
       : null;
@@ -394,13 +395,13 @@ export default class Dialog {
           .gap(u(12))
           .items_start()
           .child(icon(u, "run", 32))
-          .child(v_flex().flex_1().children(lines("Type the name of a program, and Herdr will\nopen it for you in a new window."))),
+          .child(v_flex().flex_1().children(lines(tr("win98.run_text", "Type the name of a program, and Herdr will\nopen it for you in a new window.")))),
       )
       .child(
         h_flex()
           .gap(u(8))
           .items_center()
-          .child(div().w(u(32)).child(label("&Open:")))
+          .child(div().w(u(32)).child(tr("win98.open_field", "Open:")))
           .child(
             h_flex()
               .flex_1()
@@ -474,7 +475,7 @@ export default class Dialog {
               .flex_1()
               .gap(u(2))
               .child("Herdr 98")
-              .child(`Version ${up?.app?.version ?? "4.10.1998"} Second Edition`)
+              .child(tr("win98.version_line", "Version {version} Second Edition", { version: up?.app?.version ?? "4.10.1998" }))
               .child("Copyright \u00a9 1981-2026 The Herd Corp.")
               .child(div().h(u(6)))
               .child(tr("win98.licensed_to", "This product is licensed to:"))
@@ -483,8 +484,8 @@ export default class Dialog {
               .child(div().h(u(6)))
               .child(etch(u))
               .child(div().h(u(4)))
-              .child(`Terminals running:  ${n}`)
-              .child(`Agents at work:  ${a}`)
+              .child(tr("win98.terminals_running", "Terminals running:  {count}", { count: n }))
+              .child(tr("win98.agents_at_work", "Agents at work:  {count}", { count: a }))
               .child(`herdr-core:  ${up?.core?.version ?? "?"}`)
               .child(tr("win98.memory", "Physical memory available to agents:  64.0 MB RAM")),
           ),
@@ -527,7 +528,7 @@ export default class Dialog {
       .child(field(u, list, { pad: [1, 1] }))
       .child(
         v_flex()
-          .children(lines("WARNING: Pressing CTRL+ALT+DEL again will restart your\ncomputer. You will lose unsaved information in all\nprograms that are running.")),
+          .children(lines(tr("win98.taskman_warning", "WARNING: Pressing CTRL+ALT+DEL again will restart your\ncomputer. You will lose unsaved information in all\nprograms that are running."))),
       )
       .child(
         this.buttons(u, [
@@ -542,7 +543,7 @@ export default class Dialog {
   }
 
   renderDisplay(u) {
-    const tabs = ["Background", "Effects", "Settings"];
+    const tabs = [tr("win98.background", "Background"), tr("win98.effects", "Effects"), tr("win98.display_settings", "Settings")];
     const tabRow = h_flex()
       .items_end()
       .pl(u(4))
@@ -570,7 +571,7 @@ export default class Dialog {
                     .bg(C.face)
                     .px(u(on ? 8 : 6))
                     .py(u(on ? 3 : 2))
-                    .child(label(t)),
+                    .child(t),
                 ),
             );
         }),
@@ -615,7 +616,7 @@ export default class Dialog {
                   .items_center()
                   .when(desktop === c, (el) => el.bg(C.select).text_color(C.selectText))
                   .on_click(() => setDesktop(c))
-                  .child(n),
+                  .child(label(n)),
               ),
             ),
             { pad: [1, 1] },
@@ -627,7 +628,7 @@ export default class Dialog {
         .child(this.check(u, "snd", "Play &sounds (startup, dialogs, games)", shared("win98.mute") !== true, () => setShared("win98.mute", shared("win98.mute") !== true)))
         .child(this.check(u, "clippy", "Show the &Office Assistant", shared("win98.clippy") !== "off", () => setShared("win98.clippy", shared("win98.clippy") === "off" ? "on" : "off")))
         .child(etch(u))
-        .child(v_flex().text_color(C.gray).children(lines("Sounds also follow Herdr's own setting\n(Control Panel > Alerts)."))),
+        .child(v_flex().text_color(C.gray).children(lines(tr("win98.sounds_note", "Sounds also follow Herdr's own setting\n(Control Panel > Alerts).")))),
       v_flex()
         .gap(u(10))
         .p(u(6))
@@ -635,7 +636,7 @@ export default class Dialog {
         .child(this.radio(u, "s1", "&Small Fonts (pixel perfect)", scaleNow === 1, () => setShared("win98.scale", 1)))
         .child(this.radio(u, "s2", "&Large Fonts (every pixel doubled)", scaleNow === 2, () => setShared("win98.scale", 2)))
         .child(etch(u))
-        .child(v_flex().text_color(C.gray).children(lines(`Herdr's zoom is ${settings()?.zoom ?? 1}x; Herdr 98 draws whole\npixels at any zoom.`))),
+        .child(v_flex().text_color(C.gray).children(lines(tr("win98.zoom_note", "Herdr's zoom is {zoom}x; Herdr 98 draws whole\npixels at any zoom.", { zoom: settings()?.zoom ?? 1 })))),
     ][this.page];
     return v_flex()
       .p(u(8))
@@ -666,7 +667,7 @@ export default class Dialog {
     for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
     const cal = v_flex()
       .bg(C.white)
-      .child(h_flex().bg(C.gray).text_color(C.white).children(["S", "M", "T", "W", "T", "F", "S"].map((x) => div().w(u(22)).flex().justify_center().child(x))))
+      .child(h_flex().bg(C.gray).text_color(C.white).children([0, 1, 2, 3, 4, 5, 6].map((i) => div().w(u(22)).flex().justify_center().child(new Date(2024, 0, 7 + i).toLocaleDateString(locale(), { weekday: "narrow" })))))
       .children(
         weeks.map((w) =>
           h_flex().children(
@@ -683,8 +684,8 @@ export default class Dialog {
           ),
         ),
       );
-    const month = d.toLocaleDateString("en-US", { month: "long" });
-    const time = d.toLocaleTimeString("en-US");
+    const month = d.toLocaleDateString(locale(), { month: "long" });
+    const time = d.toLocaleTimeString(locale());
     const offset = -d.getTimezoneOffset();
     const offsetHours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
     const offsetMinutes = String(Math.abs(offset) % 60).padStart(2, "0");
@@ -704,7 +705,7 @@ export default class Dialog {
           )
           .child(v_flex().gap(u(6)).items_center().child(clockFace(u, d)).child(field(u, div().w(u(90)).flex().justify_center().child(time)))),
       )
-      .child(div().child(`Time zone: ${timeZone}`))
+      .child(div().child(tr("win98.time_zone", "Time zone: {zone}", { zone: timeZone })))
       .child(this.buttons(u, [this.btn(u, "ok", "OK", () => this.close(), { default: true }), this.btn(u, "cancel", "Cancel", () => this.close())], "end"));
   }
 
@@ -735,7 +736,7 @@ export default class Dialog {
                 .px(u(1))
                 .text_center()
                 .when(i === this.sel, (el) => el.bg(C.select).text_color(C.selectText))
-                .child(it.label),
+                .child(label(it.label)),
             ),
         ),
       );
@@ -762,30 +763,30 @@ export default class Dialog {
       act: { run: ["space.select", { id: s.id }] },
     }));
     items.push({ label: "Control Panel", icon: "control", act: { run: ["app.settings", {}] } });
-    items.push({ label: "Printers", icon: "printer", act: { dialog: { kind: "message", title: "Printers", icon: "error", text: "There are no printers installed.\nPrinting a terminal is a choice, not a feature." } } });
-    return this.explorer(u, items, `${items.length} object(s)`);
+    items.push({ label: "Printers", icon: "printer", act: { dialog: { kind: "message", title: tr("win98.printers", "Printers"), icon: "error", text: `${tr("win98.no_printers", "There are no printers installed.")}\n${tr("win98.printing", "Printing a terminal is a choice, not a feature.")}` } } });
+    return this.explorer(u, items, tr("win98.objects", "{count} object(s)", { count: items.length }));
   }
 
   renderNetwork(u) {
     const items = [
       { label: "Entire Network", icon: "network", act: null },
-      { label: "This computer", icon: "computer", act: { dialog: { kind: "prompt", title: "New Space", text: "Type a name for the new space:", icon: "folder", command: { name: "space.new", args: { machine: "" } } } } },
+      { label: "This computer", icon: "computer", act: { dialog: { kind: "prompt", title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", command: { name: "space.new", args: { machine: "" } } } } },
       ...this.machines.map((m) => ({
         label: m.name,
         icon: "computer",
-        act: { dialog: { kind: "prompt", title: `New Space on ${m.name}`, text: `Type a name for the new space on ${m.name}:`, icon: "netdrive", command: { name: "space.new", args: { machine: m.name } } } },
+        act: { dialog: { kind: "prompt", title: tr("win98.new_space_on", "New Space on {name}", { name: m.name }), text: tr("win98.type_new_space_on", "Type a name for the new space on {name}:", { name: m.name }), icon: "netdrive", command: { name: "space.new", args: { machine: m.name } } } },
       })),
     ];
-    return this.explorer(u, items, `${items.length} object(s)`);
+    return this.explorer(u, items, tr("win98.objects", "{count} object(s)", { count: items.length }));
   }
 
   renderWelcome(u) {
     const items = [
-      { icon: "programs", title: "Begin an Agent", text: "Herdr runs your coding agents in windows,\nlike it's 1998 and the future at once.\n\nStart one from Start > Programs > Agents,\nor open the Run box and type its name.", go: "&Run...", act: { dialog: { kind: "run", value: "claude" } } },
-      { icon: "help", title: "Discover Herdr 98", text: "The taskbar is your tabs. The folders on\nthe desktop are your spaces. Each window\nis a pane: double-click its title bar to\nmaximize it, or use _ to minimize the tab.\n\nCtrl+Esc opens the Start menu.", go: "&Help", act: { run: ["app.help", {}] } },
-      { icon: "mines", title: "Play Mines", text: "Your agent is thinking.\nYou've earned a break.\n\nSolitaire is on the desktop too.", go: "&Play", act: { app: "mines" } },
-      { icon: "taskman", title: "Maintain Your Computer", text: "See every program Herdr runs, and end\nthe ones you don't need anymore.\n\nCtrl+Shift+Esc opens it anytime.", go: "&Open", act: { dialog: { kind: "taskman" } } },
-      { icon: "logoff", title: "Leave Herdr 98", text: "Miss the future? Log Off takes you\nback to Herdr's normal layout.\nYour terminals keep running.", go: "&Log Off", act: { dialog: { kind: "logoff" } } },
+      { icon: "programs", title: tr("win98.begin_agent", "Begin an Agent"), text: tr("win98.agent_intro", "Herdr runs your coding agents in windows,\nlike it's 1998 and the future at once.\n\nStart one from Start > Programs > Agents,\nor open the Run box and type its name."), go: "&Run...", act: { dialog: { kind: "run", value: "claude" } } },
+      { icon: "help", title: tr("win98.discover", "Discover Herdr 98"), text: tr("win98.discover_text", "The taskbar is your tabs. The folders on\nthe desktop are your spaces. Each window\nis a pane: double-click its title bar to\nmaximize it, or use _ to minimize the tab.\n\nCtrl+Esc opens the Start menu."), go: "&Help", act: { run: ["app.help", {}] } },
+      { icon: "mines", title: tr("win98.play_mines", "Play Mines"), text: tr("win98.play_text", "Your agent is thinking.\nYou've earned a break.\n\nSolitaire is on the desktop too."), go: "&Play", act: { app: "mines" } },
+      { icon: "taskman", title: tr("win98.maintain", "Maintain Your Computer"), text: tr("win98.maintain_text", "See every program Herdr runs, and end\nthe ones you don't need anymore.\n\nCtrl+Shift+Esc opens it anytime."), go: "&Open", act: { dialog: { kind: "taskman" } } },
+      { icon: "logoff", title: tr("win98.leave", "Leave Herdr 98"), text: tr("win98.leave_text", "Miss the future? Log Off takes you\nback to Herdr's normal layout.\nYour terminals keep running."), go: "&Log Off", act: { dialog: { kind: "logoff" } } },
     ];
     const it = items[this.sel] ?? items[0];
     const show = shared("win98.welcome") !== "off";
@@ -870,7 +871,7 @@ export default class Dialog {
 
   renderBin(u) {
     return v_flex()
-      .child(this.explorer(u, [], "0 object(s)"))
+      .child(this.explorer(u, [], tr("win98.objects", "{count} object(s)", { count: 0 })))
       .child(div().h(u(8)))
       .child(this.buttons(u, [this.btn(u, "empty", "&Empty Recycle Bin", () => sfx("recycle"), { w: 120 })], "end"));
   }
@@ -908,7 +909,7 @@ export default class Dialog {
         .w_full()
         .min_h(0),
     ).child(
-      this.frame(u, p.title ?? KIND_TITLE[this.kind] ?? "Herdr", body, {
+      this.frame(u, p.title ?? KIND_TITLE[this.kind]?.() ?? "Herdr", body, {
         icon: iconFor ? icon(u, iconFor, 16) : null,
         help: !explorerish,
       }),

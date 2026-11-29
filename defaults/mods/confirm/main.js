@@ -4,7 +4,10 @@
 
 import { View, div } from "gpui-kit";
 import { translate } from "herdr";
-const tr = (key, fallback, args) => typeof translate === "function" ? translate(key, args) : fallback;
+const tr = (key, fallback, args) => {
+  const text = typeof translate === "function" ? translate(key, args) : key;
+  return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
+};
 import { v_flex, h_flex } from "gpui-base";
 import { run, props, closeOverlay, theme } from "herdr";
 

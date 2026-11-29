@@ -5,7 +5,7 @@
 
 import { div } from "gpui-kit";
 import { panes, props, run, home } from "herdr";
-import { C, unit, root, titleBar, programIcon, icon, dosPath, openMenu } from "./kit.js";
+import { C, unit, root, titleBar, programIcon, icon, dosPath, openMenu, tr } from "./kit.js";
 
 export function paneTitle(p) {
   if (!p) return "";

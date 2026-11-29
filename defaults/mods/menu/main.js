@@ -7,7 +7,10 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { translate, run, props, closeOverlay, openOverlay, theme, keys, terminals, spaces, panes, exec } from "herdr";
 
-const tr = (key, fallback, args) => typeof translate === "function" ? translate(key, args) : fallback;
+const tr = (key, fallback, args) => {
+  const text = typeof translate === "function" ? translate(key, args) : key;
+  return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
+};
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {
@@ -49,8 +52,8 @@ function items(p, git) {
         ...(term
           ? [
               toProgram
-                ? ["Use Herdr right-click menu", "terminal.right_click", { terminal: term.address, to: "menu" }]
-                : ["Send right-clicks to pane", "terminal.right_click", { terminal: term.address, to: "program" }],
+                ? [tr("menu.use_herdr", "Use Herdr right-click menu"), "terminal.right_click", { terminal: term.address, to: "menu" }]
+                : [tr("menu.send_right_clicks", "Send right-clicks to pane"), "terminal.right_click", { terminal: term.address, to: "program" }],
             ]
           : []),
         ...(parent ? [[tr("menu.send_back", `Send back to ${parent.name || parent.address}`, { name: parent.name || parent.address }), "terminal.park", { terminal: term.address }]] : []),

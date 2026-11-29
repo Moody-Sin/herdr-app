@@ -285,7 +285,7 @@ export default class Welcome extends View {
     return v_flex()
       .gap(18)
       .child(this.title(t, translate("welcome.page1_title"), translate("welcome.page1_body")))
-      .child(this.feature(t, "bot", "Agents tell you when they need you", "A ring while one works, \u201cNeeds you\u201d when it asks something, a sound when it finishes."))
+      .child(this.feature(t, "bot", translate("welcome.f1_title"), translate("welcome.f1_body")))
       .child(this.feature(t, "messages", translate("welcome.f2_title"), translate("welcome.f2_body")))
       .child(this.feature(t, "layers", translate("welcome.f3_title"), translate("welcome.f3_body")))
       .child(div().h(1).bg(t.border))
@@ -439,7 +439,7 @@ export default class Welcome extends View {
       )
       .child(this.title(t, translate("welcome.yours_title"), translate("welcome.yours_body")))
       .child(this.copyLine(t, ASK))
-      .child(this.para(t, "Then ask for anything: \u201cmove the sidebar to the right\u201d, \u201ca panel with my pull requests\u201d."))
+      .child(this.para(t, translate("welcome.then_ask")))
       .child(
         v_flex()
           .gap(6)
@@ -456,9 +456,9 @@ export default class Welcome extends View {
           .rounded(10)
           .bg(t.raised)
           .child(div().text_size(13.5).font_semibold().text_color(t.foreground).child(translate("welcome.more_examples_title")))
-          .child(this.para(t, "Settings \u203a Look has more layouts to try or start from, Herdr 98 among them. Your agent can copy any of them and change anything.")),
+          .child(this.para(t, translate("welcome.more_examples_body"))),
       )
-      .child(this.para(t, "Something off or missing? Settings \u203a Send feedback. We read every one."));
+      .child(this.para(t, translate("welcome.feedback")));
   }
 
   render() {

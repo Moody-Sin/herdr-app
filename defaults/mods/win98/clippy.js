@@ -6,7 +6,7 @@
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, run, shared, setShared, placement } from "herdr";
-import { C, ASSETS, unit, root, button, label, sfx, own } from "./kit.js";
+import { C, ASSETS, unit, root, button, label, sfx, own, tr } from "./kit.js";
 
 const TIPS = [
   "It looks like you're herding agents.\n\nDid you know? Ctrl+Esc opens the Start menu.",
@@ -41,24 +41,25 @@ export default class Clippy {
     const right = placement()?.edge !== "left";
     let balloon = null;
     if (a) {
-      const name = a.program?.name ?? a.app ?? "Your agent";
+      const name = a.program?.name ?? a.app ?? tr("win98.your_agent", "Your agent");
       const where = `'${a.space_name} \\ ${a.tab_name}'`;
       const text =
         a.status === "blocked"
-          ? `It looks like ${name} in\n${where} is waiting for you.\n\nWould you like help?`
-          : `It looks like ${name} finished\nin ${where}.\n\nWant to see what it did?`;
+          ? tr("win98.clippy_blocked", "It looks like {name} in\n{where} is waiting for you.\n\nWould you like help?", { name, where })
+          : tr("win98.clippy_done", "It looks like {name} finished\nin {where}.\n\nWant to see what it did?", { name, where });
       balloon = this.balloon(u, text, [
-        ["Take me there", () => {
+        [tr("win98.take_me_there", "Take me there"), () => {
           run("agent.focus", { terminal: a.address });
           this.dismissed.add(`${a.address}:${a.status}`);
         }],
-        ["Not now", () => this.dismissed.add(`${a.address}:${a.status}`)],
+        [tr("win98.not_now", "Not now"), () => this.dismissed.add(`${a.address}:${a.status}`)],
       ]);
     } else if (this.tip !== null) {
-      balloon = this.balloon(u, TIPS[this.tip % TIPS.length], [
-        ["Next tip", () => (this.tip = (this.tip + 1) % TIPS.length)],
+      const index = this.tip % TIPS.length;
+      balloon = this.balloon(u, tr(`win98.tip_${index + 1}`, TIPS[index]), [
+        [tr("win98.next_tip", "Next tip"), () => (this.tip = (this.tip + 1) % TIPS.length)],
         ["Close", () => (this.tip = null)],
-        ["Hide me", () => setShared("win98.clippy", "off")],
+        [tr("win98.hide_me", "Hide me"), () => setShared("win98.clippy", "off")],
       ]);
     }
     // Clean the dismissed list once their agents moved on.
