@@ -7,7 +7,7 @@
 
 import { div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { settings, shared, setShared, playSound, run, layout, openOverlay, closeOverlay, exec, window as appWindow } from "herdr";
+import { settings, translate, shared, setShared, playSound, run, layout, openOverlay, closeOverlay, exec, window as appWindow } from "herdr";
 
 export const C = {
   face: "#c0c0c0",
@@ -51,6 +51,11 @@ export function unit() {
 }
 
 // ---- text
+// Built-in labels use the shared locale while keeping Win98's original copy as fallback.
+export function tr(key, fallback, args) {
+  return typeof translate === "function" ? translate(key, args) : fallback;
+}
+
 
 /** A label in the Win98 font. `&File` underlines the F (its access key). */
 export function label(text, o = {}) {

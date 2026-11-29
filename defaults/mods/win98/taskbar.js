@@ -8,7 +8,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { spaces, panes, agents, run, shared, setShared, nextCommand, exec, layouts, home, settings, openOverlay, closeOverlay } from "herdr";
 import {
   C, ASSETS, unit, root, bevel, button, etch, grip, icon, programIcon, sfx, apps, setApp, label, own,
-  fitLayout, openMenu, openDialog, dither, perform,
+  fitLayout, openMenu, openDialog, dither, perform, tr,
 } from "./kit.js";
 
 // Agents the Start menu offers when installed: [command, name, icon].
@@ -26,7 +26,7 @@ const AGENTS = [
   ["crush", "Crush", "icons/crush.svg"],
 ];
 
-const GAMES = { mines: ["Mines", "mines"], sol: ["Solitaire", "sol"] };
+const GAMES = { mines: [tr("win98.mines", "Mines"), "mines"], sol: [tr("win98.solitaire", "Solitaire"), "sol"] };
 
 function lead(all, tab) {
   const mine = all.filter((p) => p.tab === tab);
@@ -212,33 +212,33 @@ export default class Taskbar {
       act: { run: ["layout.switch", { name }] },
     }));
     return [
-      { label: "Herdr Update", icon: "update", act: { run: ["app.settings", { section: "updates" }] } },
+      { label: tr("win98.update", "Herdr Update"), icon: "update", act: { run: ["app.settings", { section: "updates" }] } },
       { sep: true },
       {
         label: "&Programs",
         icon: "programs",
         sub: [
           {
-            label: "Accessories",
+            label: tr("win98.accessories", "Accessories"),
             icon: "programs",
             sub: [
-              { label: "Games", icon: "programs", sub: [
+              { label: tr("win98.games", "Games"), icon: "programs", sub: [
                 { label: "Mines", icon: "mines", act: { app: "mines" } },
                 { label: "Solitaire", icon: "sol", act: { app: "sol" } },
               ] },
-              { label: "Office Assistant", icon: "clippy", act: { shared: ["win98.clippy", "on"] } },
-              { label: "Welcome to Herdr 98", icon: "start", act: { dialog: { kind: "welcome" } } },
-              { label: "Command Palette", icon: "find", act: { run: ["app.palette", {}] } },
+              { label: tr("win98.office_assistant", "Office Assistant"), icon: "clippy", act: { shared: ["win98.clippy", "on"] } },
+              { label: tr("win98.welcome", "Welcome to Herdr 98"), icon: "start", act: { dialog: { kind: "welcome" } } },
+              { label: tr("win98.palette", "Command Palette"), icon: "find", act: { run: ["app.palette", {}] } },
             ],
           },
-          { label: "Agents", icon: "programs", sub: agentItems.length ? agentItems : [{ label: "(Empty)", disabled: true }] },
-          { label: "DOS Prompt", icon: "dos", act: { run: ["tab.new", { name: "DOS Prompt" }] } },
-          { label: "New Space...", icon: "folder", act: { dialog: { kind: "prompt", title: "New Space", text: "Type a name for the new space:", icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
+          { label: tr("win98.agents", "Agents"), icon: "programs", sub: agentItems.length ? agentItems : [{ label: "(Empty)", disabled: true }] },
+          { label: tr("win98.dos_prompt", "DOS Prompt"), icon: "dos", act: { run: ["tab.new", { name: "DOS Prompt" }] } },
+          { label: tr("win98.new_space", "New Space..."), icon: "folder", act: { dialog: { kind: "prompt", title: "New Space", text: "Type a name for the new space:", icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
         ],
       },
       { label: "&Spaces", icon: "documents", sub: spaceItems.length ? spaceItems : [{ label: "(Empty)", disabled: true }] },
       {
-        label: "S&ettings",
+        label: tr("win98.settings", "S&ettings"),
         icon: "settings",
         sub: [
           { label: "&Control Panel", icon: "control", act: { run: ["app.settings", {}] } },
@@ -259,7 +259,7 @@ export default class Taskbar {
       { label: "&Run...", icon: "run", act: { dialog: { kind: "run" } } },
       { sep: true },
       { label: `&Log Off ${userName()}...`, icon: "logoff", act: { dialog: { kind: "logoff" } } },
-      { label: "Sh&ut Down...", icon: "shutdown", act: { dialog: { kind: "shutdown" } } },
+      { label: tr("win98.shutdown", "Sh&ut Down..."), icon: "shutdown", act: { dialog: { kind: "shutdown" } } },
     ];
   }
 
