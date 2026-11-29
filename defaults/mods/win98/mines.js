@@ -119,14 +119,14 @@ export default class Mines {
       if (cmd === "marks" && !this.options.marks) this.cells.forEach((c) => { if (c.mark === 2) c.mark = 0; });
       this.save();
     } else if (cmd === "exit") { setApp("mines", null); this.reset(); }
-    else if (cmd === "best") openDialog("message", { title: "Fastest Mine Sweepers", text: ["Beginner", "Intermediate", "Expert"].map((s) => `${s}: ${this.options.best[s.toLowerCase()] ?? 999} seconds`).join("\n") });
+    else if (cmd === "best") openDialog("message", { title: tr("win98.fastest", "Fastest Mine Sweepers"), text: ["Beginner", "Intermediate", "Expert"].map((s) => `${s}: ${this.options.best[s.toLowerCase()] ?? 999} seconds`).join("\n") });
   }
 
   menuItems(help) {
     if (help) return [
       { label: "&Contents", act: { run: ["app.help"] } },
       { sep: true },
-      { label: "&About Mines...", act: { dialog: { kind: "message", title: "About Mines", text: "Mines\nHerdr 98\n\nFind all the mines without uncovering one.\nRight-click to mark a mine. Double-click a number to clear its neighbors." } } },
+      { label: tr("win98.about_mines_menu", "&About Mines..."), act: { dialog: { kind: "message", title: "About Mines", text: "Mines\nHerdr 98\n\nFind all the mines without uncovering one.\nRight-click to mark a mine. Double-click a number to clear its neighbors." } } },
     ];
     const item = (name, cmd, extra = {}) => ({ label: name, ...extra, act: { shared: ["win98.mines.req", { cmd, t: Date.now() }] } });
     return [item("&New", "new", { shortcut: "F2" }), { sep: true },

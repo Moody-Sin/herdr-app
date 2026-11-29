@@ -135,7 +135,7 @@ export default class Solitaire {
     if (cmd === "options" || cmd === "deck") this.open(cmd);
     if (cmd === "exit") setApp("sol", null);
     if (cmd === "help") openDialog("message", { title: tr("win98.solitaire_help", "Solitaire Help"), text: "Build each suit from Ace to King in the four foundations. Build the columns down in alternating colors. Only a King can fill an empty column. Click or drag cards to move them. Double-click a card to send it home." });
-    if (cmd === "about") openDialog("message", { title: "About Solitaire", text: "Solitaire\nHerdr 98\n\nKlondike. A little patience goes a long way." });
+    if (cmd === "about") openDialog("message", { title: tr("win98.about_solitaire", "About Solitaire"), text: "Solitaire\nHerdr 98\n\nKlondike. A little patience goes a long way." });
     if (cmd === "autowin") { this.g.home = Array.from({ length: 4 }, (_, s) => Array.from({ length: 13 }, (_, r) => s * 13 + r)); this.g.stock = []; this.g.waste = []; this.g.tab = Array.from({ length: 7 }, () => []); this.victory(cx); }
   }
   card(u, c, up = true, selected = false) {
@@ -147,9 +147,9 @@ export default class Solitaire {
     const choice = (text, selected, fn) => own(div().id(`sol-opt-${text}`).py(u(5)).child(`${selected ? "◉" : "○"}  ${text}`).on_click(fn));
     let body = v_flex().p(u(15)).gap(u(4));
     if (kind === "options") {
-      body.child(div().font_weight(700).child("Draw"));
+      body.child(div().font_weight(700).child(tr("win98.draw", "Draw")));
       for (const n of [1, 3]) body.child(choice(n === 1 ? "Draw One" : "Draw Three", this.draw === n, (_e, cx) => { this.draw = n; cx.notify(); }));
-      body.child(div().mt(u(8)).font_weight(700).child("Scoring"));
+      body.child(div().mt(u(8)).font_weight(700).child(tr("win98.scoring", "Scoring")));
       for (const v of [true, false]) body.child(choice(v ? "Standard" : "None", this.scoring === v, (_e, cx) => { this.scoring = v; cx.notify(); }));
     } else {
       body.child(div().child(tr("win98.select_card", "Select a card back:")));

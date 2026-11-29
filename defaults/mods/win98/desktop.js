@@ -84,9 +84,9 @@ export default class Desktop {
           open: () => run("space.select", { id: s.id }),
           menu: () => [
             { label: "&Open", bold: true, act: { run: ["space.select", { id: s.id }] } },
-            { label: tr("win98.new_tab", "New &Tab..."), act: { dialog: { kind: "prompt", title: "New Tab", text: `Type a name for the new tab in '${s.name}':`, icon: "dos", command: { name: "tab.new", args: { space: s.id } } } } },
+            { label: tr("win98.new_tab", "New &Tab..."), act: { dialog: { kind: "prompt", title: tr("win98.new_tab_title", "New Tab"), text: `Type a name for the new tab in '${s.name}':`, icon: "dos", command: { name: "tab.new", args: { space: s.id } } } } },
             { sep: true },
-            { label: tr("win98.rename", "Re&name"), act: { dialog: { kind: "prompt", title: "Rename", text: tr("win98.type_rename_space", "Type a new name for this space:"), icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } } } },
+            { label: tr("win98.rename", "Re&name"), act: { dialog: { kind: "prompt", title: tr("win98.rename_title", "Rename"), text: tr("win98.type_rename_space", "Type a new name for this space:"), icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } } } },
             { label: "&Delete", act: { dialog: { kind: "confirm", ...closeSpaceAsk(s) } } },
             { sep: true },
             {
@@ -133,8 +133,8 @@ export default class Desktop {
             {
               label: tr("win98.new", "Ne&w"),
               sub: [
-                { label: "&Space...", icon: "folder", act: { dialog: { kind: "prompt", title: "New Space", text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
-                { label: "&Tab...", icon: "dos", act: { dialog: { kind: "prompt", title: "New Tab", text: tr("win98.type_new_tab", "Type a name for the new tab:"), icon: "dos", command: { name: "tab.new", args: {} } } } },
+                { label: tr("win98.space_menu", "&Space..."), icon: "folder", act: { dialog: { kind: "prompt", title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
+                { label: tr("win98.tab_menu", "&Tab..."), icon: "dos", act: { dialog: { kind: "prompt", title: tr("win98.new_tab_title", "New Tab"), text: tr("win98.type_new_tab", "Type a name for the new tab:"), icon: "dos", command: { name: "tab.new", args: {} } } } },
               ],
             },
             { sep: true },

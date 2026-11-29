@@ -130,14 +130,14 @@ export default class Taskbar {
       case "start":
         return this.toggleStart(this.startBounds ?? (this.screen ? { x: this.screen.x, y: this.screen.y } : null));
       case "new_tab":
-        return openDialog("prompt", { title: "New Tab", text: tr("win98.type_new_tab", "Type a name for the new tab:"), icon: "dos", command: { name: "tab.new", args: {} } });
+        return openDialog("prompt", { title: tr("win98.new_tab_title", "New Tab"), text: tr("win98.type_new_tab", "Type a name for the new tab:"), icon: "dos", command: { name: "tab.new", args: {} } });
       case "new_space":
-        return openDialog("prompt", { title: "New Space", text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } });
+        return openDialog("prompt", { title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } });
       case "rename_tab":
-        if (tab) openDialog("prompt", { title: "Rename", text: tr("win98.type_rename_tab", "Type a new name for this tab:"), icon: "rename", value: tab.name, command: { name: "tab.rename", args: { id: tab.id } } });
+        if (tab) openDialog("prompt", { title: tr("win98.rename_title", "Rename"), text: tr("win98.type_rename_tab", "Type a new name for this tab:"), icon: "rename", value: tab.name, command: { name: "tab.rename", args: { id: tab.id } } });
         return;
       case "rename_space":
-        if (s) openDialog("prompt", { title: "Rename", text: tr("win98.type_rename_space", "Type a new name for this space:"), icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } });
+        if (s) openDialog("prompt", { title: tr("win98.rename_title", "Rename"), text: tr("win98.type_rename_space", "Type a new name for this space:"), icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } });
         return;
       case "close_tab":
         if (tab) openDialog("confirm", closeTabAsk(s, tab));
@@ -233,7 +233,7 @@ export default class Taskbar {
           },
           { label: tr("win98.agents", "Agents"), icon: "programs", sub: agentItems.length ? agentItems : [{ label: "(Empty)", disabled: true }] },
           { label: tr("win98.dos_prompt", "DOS Prompt"), icon: "dos", act: { run: ["tab.new", { name: "DOS Prompt" }] } },
-          { label: tr("win98.new_space", "New Space..."), icon: "folder", act: { dialog: { kind: "prompt", title: "New Space", text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
+          { label: tr("win98.new_space", "New Space..."), icon: "folder", act: { dialog: { kind: "prompt", title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
         ],
       },
       { label: "&Spaces", icon: "documents", sub: spaceItems.length ? spaceItems : [{ label: "(Empty)", disabled: true }] },
@@ -326,7 +326,7 @@ export default class Taskbar {
             { label: tr("win98.minimize", "Mi&nimize"), act: { run: ["tab.settle", { id: t.id }] }, disabled: t.settled },
             { label: tr("win98.maximize", "Ma&ximize"), act: { run: ["pane.zoom", {}] }, disabled: !t.active },
             { sep: true },
-            { label: "Re&name...", act: { dialog: { kind: "prompt", title: "Rename", text: tr("win98.type_rename_tab", "Type a new name for this tab:"), icon: "rename", value: t.name, command: { name: "tab.rename", args: { id: t.id } } } } },
+            { label: "Re&name...", act: { dialog: { kind: "prompt", title: tr("win98.rename_title", "Rename"), text: tr("win98.type_rename_tab", "Type a new name for this tab:"), icon: "rename", value: t.name, command: { name: "tab.rename", args: { id: t.id } } } } },
             { sep: true },
             { label: tr("win98.close", "&Close"), bold: true, shortcut: "Alt+F4", act: { run: ["tab.close", { id: t.id }] } },
           ]),
