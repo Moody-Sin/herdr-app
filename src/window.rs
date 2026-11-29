@@ -2198,7 +2198,7 @@ impl AppWindow {
                     if notify {
                         tracing::warn!("layout on {machine:?} unavailable: {error}");
                         slot.notified_error = Some(error.clone());
-                        self.layout_notice("Layout unavailable", &format!("{}: {error}", if machine.is_empty() { "This machine" } else { &machine }), window, cx);
+                        self.layout_notice(&tr("window.layout_unavailable", &[]), &format!("{}: {error}", if machine.is_empty() { tr("window.this_machine", &[]) } else { machine.clone() }), window, cx);
                     }
                     continue;
                 }
@@ -2215,7 +2215,7 @@ impl AppWindow {
                 changed = true;
             }
             if conflict {
-                self.layout_notice("Layout changed elsewhere", "The other screen's layout is shown.", window, cx);
+                self.layout_notice(&tr("window.layout_changed", &[]), &tr("window.layout_other_screen", &[]), window, cx);
             }
         }
         if let Some(machines) = machines {
@@ -2417,7 +2417,7 @@ impl AppWindow {
         let name = rec
             .and_then(|r| r.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_owned))
             .or_else(|| app.as_deref().map(crate::programs::name))
-            .unwrap_or_else(|| "An agent".into());
+            .unwrap_or_else(|| tr("window.agent", &[]));
         // A sub-agent lives where its top agent does.
         let home = self.root_agent(addr);
         let place = self.model.pane_of(&home).and_then(|pane| {
@@ -2858,7 +2858,7 @@ impl AppWindow {
             return Ok(json!({ "pane": p }));
         }
         if !self.live.contains_key(addr) { return Err(format!("no running terminal {addr:?}")); }
-        if self.changing_terminals.contains(addr) { return Err("This terminal already has a pane change in progress.".into()); }
+        if self.changing_terminals.contains(addr) { return Err(tr("window.terminal_change_busy", &[])); }
         let space = self.model.active_space().map(|p| p.id.clone()).ok_or("no space to keep it in")?;
         let machine = self.machine_of(&space);
         if addr.split_once('/').map(|(m, _)| m) != machine.as_deref() {
@@ -2924,7 +2924,7 @@ impl AppWindow {
         self.changing_terminals.remove(&address);
         if let Err(error) = result {
             tracing::error!("terminal change for {address} failed: {error}");
-            if !self.draining { self.layout_notice("Could not change terminal pane", &error, window, cx); }
+            if !self.draining { self.layout_notice(&tr("window.cannot_change_pane", &[]), &error, window, cx); }
             return;
         }
         match change {
@@ -5865,7 +5865,7 @@ impl Render for AppWindow {
                         }
                         this.run_key(&name, args, w, cx);
                     }
-                    Err(error) => this.command_error("Key binding", &error, w, cx),
+                    Err(error) => this.command_error(&tr("window.key_binding", &[]), &error, w, cx),
                 }
             }))
             // Ctrl (Cmd) alone shows links in the pane under the pointer, focused or not.
