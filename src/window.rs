@@ -2882,7 +2882,7 @@ impl AppWindow {
     /// Parking changes labels/keep in the background; only a successful reply removes the pane.
     fn park_terminal(&mut self, addr: &str, window: &mut Window, cx: &mut Context<Self>) -> Result<Value, String> {
         self.require_document(addr.split_once('/').map(|(m, _)| m))?;
-        if self.changing_terminals.contains(addr) { return Err("This terminal already has a pane change in progress.".into()); }
+        if self.changing_terminals.contains(addr) { return Err(tr("window.terminal_change_busy", &[])); }
         self.start_terminal_change(addr.to_owned(), TerminalChange::Park, window, cx);
         Ok(json!({"pending":true,"terminal":addr}))
     }
