@@ -19,7 +19,7 @@ import {
 } from "herdr";
 import {
   C, ASSETS, FONT, DOS, unit, root, win, bevel, button, field, well, label, plain, icon, programIcon, sfx, perform, etch,
-  scale, gradient, openDialog, dosPath, setApp,
+  scale, gradient, openDialog, dosPath, setApp, tr,
 } from "./kit.js";
 import { userName } from "./taskbar.js";
 
@@ -125,8 +125,8 @@ export default class Dialog {
             .text_size(u(32))
             .line_height(`${u(40)}px`)
             .text_color("#ff9c00")
-            .child("It's now safe to turn off")
-            .child("your computer."),
+            .child(tr("win98.safe_shutdown", "It's now safe to turn off your computer."))
+            .child(""),
         );
     const msg = this.p.mode === "shutdown" || this.stage === 0 ? "Herdr is shutting down..." : "Starting Herdr 98...";
     return div()
@@ -435,7 +435,7 @@ export default class Dialog {
           .child(
             v_flex()
               .gap(u(8))
-              .child("What do you want the computer to do?")
+              .child(tr("win98.shutdown_question", "What do you want the computer to do?"))
               .children(opts.map((o, i) => this.radio(u, `sd${i}`, o, this.choice === i, () => (this.choice = i)))),
           ),
       )
@@ -452,7 +452,7 @@ export default class Dialog {
     return v_flex()
       .p(u(12))
       .gap(u(14))
-      .child(h_flex().gap(u(14)).items_center().child(icon(u, "logoff", 32)).child("Are you sure you want to log off?"))
+      .child(h_flex().gap(u(14)).items_center().child(icon(u, "logoff", 32)).child(tr("win98.logoff_question", "Are you sure you want to log off?")))
       .child(this.buttons(u, [this.btn(u, "yes", "&Yes", () => this.ok(), { default: true }), this.btn(u, "no", "&No", () => this.close())]));
   }
 
@@ -477,16 +477,16 @@ export default class Dialog {
               .child(`Version ${up?.app?.version ?? "4.10.1998"} Second Edition`)
               .child("Copyright \u00a9 1981-2026 The Herd Corp.")
               .child(div().h(u(6)))
-              .child("This product is licensed to:")
+              .child(tr("win98.licensed_to", "This product is licensed to:"))
               .child(div().pl(u(12)).child(userName()))
-              .child(div().pl(u(12)).child("Personal Use Edition"))
+              .child(div().pl(u(12)).child(tr("win98.personal_use", "Personal Use Edition")))
               .child(div().h(u(6)))
               .child(etch(u))
               .child(div().h(u(4)))
               .child(`Terminals running:  ${n}`)
               .child(`Agents at work:  ${a}`)
               .child(`herdr-core:  ${up?.core?.version ?? "?"}`)
-              .child("Physical memory available to agents:  64.0 MB RAM"),
+              .child(tr("win98.memory", "Physical memory available to agents:  64.0 MB RAM")),
           ),
       )
       .child(this.buttons(u, [this.btn(u, "ok", "OK", () => this.close(), { default: true })], "end"));
@@ -747,11 +747,11 @@ export default class Dialog {
             .h(u(200))
             .id("ex-scroll")
             .overflow_y_scroll()
-            .child(items.length ? grid : div().p(u(10)).text_color(C.gray).child("This folder is empty.")),
+            .child(items.length ? grid : div().p(u(10)).text_color(C.gray).child(tr("win98.empty_folder", "This folder is empty."))),
           { pad: [0, 0] },
         ),
       )
-      .child(h_flex().pt(u(2)).gap(u(2)).child(well(u, div().child(status)).flex_1()).child(well(u, h_flex().gap(u(4)).child(icon(u, "computer", 16)).child("My Computer")).w(u(120))));
+      .child(h_flex().pt(u(2)).gap(u(2)).child(well(u, div().child(status)).flex_1()).child(well(u, h_flex().gap(u(4)).child(icon(u, "computer", 16)).child(tr("win98.this_computer", "This computer"))).w(u(120))));
   }
 
   renderMyComputer(u) {
@@ -804,7 +804,7 @@ export default class Dialog {
               .items_end()
               .gap(u(6))
               .child(icon(u, "start", 32))
-              .child(div().text_size(u(22)).line_height(`${u(26)}px`).text_color(C.navy).child("Welcome to"))
+              .child(div().text_size(u(22)).line_height(`${u(26)}px`).text_color(C.navy).child(tr("win98.welcome_to", "Welcome to")))
               .child(div().text_size(u(22)).line_height(`${u(26)}px`).font_weight(700).text_color(C.text).child("Herdr"))
               .child(div().text_size(u(22)).line_height(`${u(26)}px`).text_color("#d07000").child("98")),
           ),
@@ -819,7 +819,7 @@ export default class Dialog {
               .p(u(8))
               .gap(u(2))
               .bg("#000080")
-              .child(div().pb(u(4)).text_color("#ffff80").font_weight(700).child("CONTENTS"))
+              .child(div().pb(u(4)).text_color("#ffff80").font_weight(700).child(tr("win98.contents", "CONTENTS")))
               .children(
                 items.map((x, i) =>
                   h_flex()
