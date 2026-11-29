@@ -59,7 +59,9 @@ export function tr(key, fallback, args) {
 
 /** A label in the Win98 font. `&File` underlines the F (its access key). */
 export function label(text, o = {}) {
-  const s = String(text ?? "");
+  const raw = String(text ?? "");
+  const s = tr(`win98.${raw.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`, raw);
+
   const amp = o.noAccess ? -1 : s.indexOf("&");
   let el;
   if (amp >= 0 && amp < s.length - 1) {
