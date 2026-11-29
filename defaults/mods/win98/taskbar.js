@@ -130,14 +130,14 @@ export default class Taskbar {
       case "start":
         return this.toggleStart(this.startBounds ?? (this.screen ? { x: this.screen.x, y: this.screen.y } : null));
       case "new_tab":
-        return openDialog("prompt", { title: "New Tab", text: "Type a name for the new tab:", icon: "dos", command: { name: "tab.new", args: {} } });
+        return openDialog("prompt", { title: "New Tab", text: tr("win98.type_new_tab", "Type a name for the new tab:"), icon: "dos", command: { name: "tab.new", args: {} } });
       case "new_space":
-        return openDialog("prompt", { title: "New Space", text: "Type a name for the new space:", icon: "folder", machines: true, command: { name: "space.new", args: {} } });
+        return openDialog("prompt", { title: "New Space", text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } });
       case "rename_tab":
-        if (tab) openDialog("prompt", { title: "Rename", text: "Type a new name for this tab:", icon: "rename", value: tab.name, command: { name: "tab.rename", args: { id: tab.id } } });
+        if (tab) openDialog("prompt", { title: "Rename", text: tr("win98.type_rename_tab", "Type a new name for this tab:"), icon: "rename", value: tab.name, command: { name: "tab.rename", args: { id: tab.id } } });
         return;
       case "rename_space":
-        if (s) openDialog("prompt", { title: "Rename", text: "Type a new name for this space:", icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } });
+        if (s) openDialog("prompt", { title: "Rename", text: tr("win98.type_rename_space", "Type a new name for this space:"), icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } });
         return;
       case "close_tab":
         if (tab) openDialog("confirm", closeTabAsk(s, tab));
@@ -233,7 +233,7 @@ export default class Taskbar {
           },
           { label: tr("win98.agents", "Agents"), icon: "programs", sub: agentItems.length ? agentItems : [{ label: "(Empty)", disabled: true }] },
           { label: tr("win98.dos_prompt", "DOS Prompt"), icon: "dos", act: { run: ["tab.new", { name: "DOS Prompt" }] } },
-          { label: tr("win98.new_space", "New Space..."), icon: "folder", act: { dialog: { kind: "prompt", title: "New Space", text: "Type a name for the new space:", icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
+          { label: tr("win98.new_space", "New Space..."), icon: "folder", act: { dialog: { kind: "prompt", title: "New Space", text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
         ],
       },
       { label: "&Spaces", icon: "documents", sub: spaceItems.length ? spaceItems : [{ label: "(Empty)", disabled: true }] },
@@ -322,13 +322,13 @@ export default class Taskbar {
         tooltip: `${t.name}${p?.program ? ` - ${p.program.name}` : ""}${t.status ? ` (${t.status})` : ""}`,
         onRight: () =>
           openMenu([
-            { label: "&Restore", act: { run: ["tab.select", { id: t.id }] }, disabled: pressed },
-            { label: "Mi&nimize", act: { run: ["tab.settle", { id: t.id }] }, disabled: t.settled },
-            { label: "Ma&ximize", act: { run: ["pane.zoom", {}] }, disabled: !t.active },
+            { label: tr("win98.restore", "&Restore"), act: { run: ["tab.select", { id: t.id }] }, disabled: pressed },
+            { label: tr("win98.minimize", "Mi&nimize"), act: { run: ["tab.settle", { id: t.id }] }, disabled: t.settled },
+            { label: tr("win98.maximize", "Ma&ximize"), act: { run: ["pane.zoom", {}] }, disabled: !t.active },
             { sep: true },
-            { label: "Re&name...", act: { dialog: { kind: "prompt", title: "Rename", text: "Type a new name for this tab:", icon: "rename", value: t.name, command: { name: "tab.rename", args: { id: t.id } } } } },
+            { label: "Re&name...", act: { dialog: { kind: "prompt", title: "Rename", text: tr("win98.type_rename_tab", "Type a new name for this tab:"), icon: "rename", value: t.name, command: { name: "tab.rename", args: { id: t.id } } } } },
             { sep: true },
-            { label: "&Close", bold: true, shortcut: "Alt+F4", act: { run: ["tab.close", { id: t.id }] } },
+            { label: tr("win98.close", "&Close"), bold: true, shortcut: "Alt+F4", act: { run: ["tab.close", { id: t.id }] } },
           ]),
       },
     )
@@ -356,10 +356,10 @@ export default class Taskbar {
       h: 22,
       onRight: () =>
         openMenu([
-          { label: "&Restore", act: { app: key }, disabled: open },
-          { label: "Mi&nimize", act: { shared: ["win98.apps", { ...apps(), [key]: "min" }] }, disabled: !open },
+          { label: tr("win98.restore", "&Restore"), act: { app: key }, disabled: open },
+          { label: tr("win98.minimize", "Mi&nimize"), act: { shared: ["win98.apps", { ...apps(), [key]: "min" }] }, disabled: !open },
           { sep: true },
-          { label: "&Close", bold: true, act: { shared: ["win98.apps", Object.fromEntries(Object.entries(apps()).filter(([k]) => k !== key))] } },
+          { label: tr("win98.close", "&Close"), bold: true, act: { shared: ["win98.apps", Object.fromEntries(Object.entries(apps()).filter(([k]) => k !== key))] } },
         ]),
     })
       .flex_1()
@@ -518,24 +518,24 @@ export default class Taskbar {
 
 export function closeTabAsk(s, tab) {
   return {
-    title: "Close Tab",
+    title: tr("win98.close_tab", "Close Tab"),
     icon: "warning",
     text: `Are you sure you want to close '${tab.name}'?\nIts programs will be ended.`,
     buttons: [
-      { label: "&Yes", default: true, act: { run: ["tab.close", { id: tab.id }] } },
-      { label: "&No" },
+      { label: tr("win98.yes", "&Yes"), default: true, act: { run: ["tab.close", { id: tab.id }] } },
+      { label: tr("win98.no", "&No") },
     ],
   };
 }
 
 export function closeSpaceAsk(s) {
   return {
-    title: "Confirm Folder Delete",
+    title: tr("win98.confirm_delete", "Confirm Folder Delete"),
     icon: "warning",
     text: `Are you sure you want to close the space '${s.name}' and all its tabs?\nEvery program in it will be ended.`,
     buttons: [
-      { label: "&Yes", default: true, act: { run: ["space.close", { id: s.id, confirmed: true }] } },
-      { label: "&No" },
+      { label: tr("win98.yes", "&Yes"), default: true, act: { run: ["space.close", { id: s.id, confirmed: true }] } },
+      { label: tr("win98.no", "&No") },
     ],
   };
 }

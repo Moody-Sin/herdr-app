@@ -1,7 +1,7 @@
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { shared, setShared } from "herdr";
-import { unit, root, C, bevel, button, win, icon, label, own, apps, setApp, openMenu, openDialog, sfx, ASSETS } from "./kit.js";
+import { unit, root, C, bevel, button, win, icon, label, own, apps, setApp, openMenu, tr, openDialog, sfx, ASSETS } from "./kit.js";
 
 const LEVELS = { beginner: [9, 9, 10], intermediate: [16, 16, 40], expert: [30, 16, 99] };
 const COLORS = [C.face, "#0000ff", "#008000", "#ff0000", "#000080", "#800000", "#008080", "#000000", "#808080"];

@@ -7,7 +7,7 @@
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
 import { spaces, run } from "herdr";
-import { C, unit, root, icon, openMenu, openDialog, perform, sfx } from "./kit.js";
+import { C, unit, root, icon, openMenu, tr, openDialog, perform, sfx } from "./kit.js";
 import { closeSpaceAsk } from "./taskbar.js";
 
 export default class Desktop {
@@ -84,13 +84,13 @@ export default class Desktop {
           open: () => run("space.select", { id: s.id }),
           menu: () => [
             { label: "&Open", bold: true, act: { run: ["space.select", { id: s.id }] } },
-            { label: "New &Tab...", act: { dialog: { kind: "prompt", title: "New Tab", text: `Type a name for the new tab in '${s.name}':`, icon: "dos", command: { name: "tab.new", args: { space: s.id } } } } },
+            { label: tr("win98.new_tab", "New &Tab..."), act: { dialog: { kind: "prompt", title: "New Tab", text: `Type a name for the new tab in '${s.name}':`, icon: "dos", command: { name: "tab.new", args: { space: s.id } } } } },
             { sep: true },
-            { label: "Re&name", act: { dialog: { kind: "prompt", title: "Rename", text: "Type a new name for this space:", icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } } } },
+            { label: tr("win98.rename", "Re&name"), act: { dialog: { kind: "prompt", title: "Rename", text: tr("win98.type_rename_space", "Type a new name for this space:"), icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } } } },
             { label: "&Delete", act: { dialog: { kind: "confirm", ...closeSpaceAsk(s) } } },
             { sep: true },
             {
-              label: "P&roperties",
+              label: tr("win98.properties", "P&roperties"),
               act: {
                 dialog: {
                   kind: "message",
@@ -122,23 +122,23 @@ export default class Desktop {
         .on_mouse_down("right", () => {
           sfx("menu");
           openMenu([
-            { label: "Arrange &Icons", sub: [{ label: "by &Name", disabled: true }, { label: "by &Type", disabled: true }, { label: "&Auto Arrange", checked: true, disabled: true }] },
-            { label: "Line &up Icons", disabled: true },
+            { label: tr("win98.arrange", "Arrange &Icons"), sub: [{ label: tr("win98.by_name", "by &Name"), disabled: true }, { label: tr("win98.by_type", "by &Type"), disabled: true }, { label: tr("win98.auto_arrange", "&Auto Arrange"), checked: true, disabled: true }] },
+            { label: tr("win98.line_up", "Line &up Icons"), disabled: true },
             { sep: true },
-            { label: "&Refresh", act: { run: ["layout.switch", { name: "win98" }] } },
+            { label: tr("win98.refresh", "&Refresh"), act: { run: ["layout.switch", { name: "win98" }] } },
             { sep: true },
-            { label: "&Paste", disabled: true },
-            { label: "Paste &Shortcut", disabled: true },
+            { label: tr("win98.paste", "&Paste"), disabled: true },
+            { label: tr("win98.paste_shortcut", "Paste &Shortcut"), disabled: true },
             { sep: true },
             {
-              label: "Ne&w",
+              label: tr("win98.new", "Ne&w"),
               sub: [
-                { label: "&Space...", icon: "folder", act: { dialog: { kind: "prompt", title: "New Space", text: "Type a name for the new space:", icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
-                { label: "&Tab...", icon: "dos", act: { dialog: { kind: "prompt", title: "New Tab", text: "Type a name for the new tab:", icon: "dos", command: { name: "tab.new", args: {} } } } },
+                { label: "&Space...", icon: "folder", act: { dialog: { kind: "prompt", title: "New Space", text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
+                { label: "&Tab...", icon: "dos", act: { dialog: { kind: "prompt", title: "New Tab", text: tr("win98.type_new_tab", "Type a name for the new tab:"), icon: "dos", command: { name: "tab.new", args: {} } } } },
               ],
             },
             { sep: true },
-            { label: "P&roperties", act: { dialog: { kind: "display" } } },
+            { label: tr("win98.properties", "P&roperties"), act: { dialog: { kind: "display" } } },
           ]);
         }),
     ).children(items);

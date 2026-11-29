@@ -27,14 +27,14 @@ export default class PaneWindow {
     const zoomed = Boolean(p?.zoomed);
     const menu = () =>
       openMenu([
-        { label: "&Restore", act: { run: ["pane.zoom", { pane: id }] }, disabled: !zoomed },
-        { label: "Mi&nimize", act: { run: ["tab.settle", { id: p?.tab }] } },
-        { label: "Ma&ximize", act: { run: ["pane.zoom", { pane: id }] }, disabled: zoomed },
+        { label: tr("win98.restore", "&Restore"), act: { run: ["pane.zoom", { pane: id }] }, disabled: !zoomed },
+        { label: tr("win98.minimize", "Mi&nimize"), act: { run: ["tab.settle", { id: p?.tab }] } },
+        { label: tr("win98.maximize", "Ma&ximize"), act: { run: ["pane.zoom", { pane: id }] }, disabled: zoomed },
         { sep: true },
-        { label: "Split &Right", shortcut: "Ctrl+Shift+O", act: { run: ["pane.split", { direction: "right", pane: id }] } },
-        { label: "Split &Down", shortcut: "Ctrl+Shift+E", act: { run: ["pane.split", { direction: "down", pane: id }] } },
+        { label: tr("win98.split_right", "Split &Right"), shortcut: "Ctrl+Shift+O", act: { run: ["pane.split", { direction: "right", pane: id }] } },
+        { label: tr("win98.split_down", "Split &Down"), shortcut: "Ctrl+Shift+E", act: { run: ["pane.split", { direction: "down", pane: id }] } },
         { sep: true },
-        { label: "&Close", bold: true, shortcut: "Alt+F4", act: { run: ["pane.close", { pane: id }] } },
+        { label: tr("win98.close", "&Close"), bold: true, shortcut: "Alt+F4", act: { run: ["pane.close", { pane: id }] } },
       ]);
     const bar = titleBar(u, {
       id: `pw-${id}`,
