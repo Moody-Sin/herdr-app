@@ -340,7 +340,7 @@ export default class Taskbar {
         toggled: pressed,
         pad: [0, 3],
         h: 22,
-        tooltip: `${t.name}${p?.program ? ` - ${p.program.name}` : ""}${t.status ? ` (${t.status})` : ""}`,
+        tooltip: `${t.name}${p?.program ? ` - ${p.program.name}` : ""}${t.status ? ` (${t.status === "working" ? tr("common.working", "working") : t.status === "blocked" ? tr("common.needs_you", "needs you") : t.status === "done" ? tr("common.finished", "finished") : t.status})` : ""}`,
         onRight: () =>
           openMenu([
             { label: tr("win98.restore", "&Restore"), act: { run: ["tab.select", { id: t.id }] }, disabled: pressed },
@@ -500,11 +500,11 @@ export default class Taskbar {
     ).flex_none();
 
     const ql = [
-      this.quick(u, "dos", "dos", "DOS Prompt", { run: ["tab.new", { name: "DOS Prompt" }] }),
+      this.quick(u, "dos", "dos", tr("win98.dos_prompt", "DOS Prompt"), { run: ["tab.new", { name: "DOS Prompt" }] }),
       ...AGENTS.filter((a) => this.installed.includes(a[0]))
         .slice(0, 2)
         .map(([cmd, name, ico]) => this.quick(u, cmd, programIcon(u, { icon: ico, tint: false }, 16), name, { run: ["tab.new", { name, argv: [cmd] }] })),
-      this.quick(u, "mines", "mines", "Mines", { app: "mines" }),
+      this.quick(u, "mines", "mines", tr("win98.mines", "Mines"), { app: "mines" }),
     ];
 
     return root(

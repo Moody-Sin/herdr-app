@@ -144,7 +144,7 @@ impl AppWindow {
                 .bg(c("popover"))
                 .text_xs()
                 .text_color(c("blocked"))
-                .child(format!("{} did not load: {e}", inst.name))
+                .child(tr("window.mod_did_not_load_inline", &[("name", inst.name.as_str()), ("error", e.as_str())]))
                 .into_any_element(),
             _ => div().into_any_element(),
         };

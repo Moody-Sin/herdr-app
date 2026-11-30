@@ -10,6 +10,13 @@ import { spaces, run } from "herdr";
 import { C, unit, root, icon, openMenu, tr, openDialog, perform, sfx } from "./kit.js";
 import { closeSpaceAsk } from "./taskbar.js";
 
+function statusText(status) {
+  if (status === "working") return tr("common.working", "working");
+  if (status === "blocked") return tr("common.needs_you", "needs you");
+  if (status === "done") return tr("common.finished", "finished");
+  return tr("win98.idle", "idle");
+}
+
 export default class Desktop {
   init() {
     this.sel = null;
@@ -94,7 +101,7 @@ export default class Desktop {
               act: {
                 dialog: {
                   kind: "message",
-                  title: `${s.name} Properties`,
+                  title: tr("win98.space_properties_title", "{name} Properties", { name: s.name }),
                   icon: "folder",
                   text: tr("win98.space_properties", "Type:  {type}\nLocation:  {location}\nFolder:  {folder}\nBranch:  {branch}\nContains:  {tabs} tab(s)\nStatus:  {status}", {
                     type: tr("win98.type_space", "Space"),
@@ -102,7 +109,7 @@ export default class Desktop {
                     folder: s.folder || "~",
                     branch: s.branch ?? tr("win98.no_branch", "(none)"),
                     tabs: s.tabs.length,
-                    status: s.status ?? tr("win98.idle", "idle"),
+                    status: s.status ? statusText(s.status) : tr("win98.idle", "idle"),
                   }),
                 },
               },

@@ -5130,7 +5130,7 @@ impl AppWindow {
                 .text_xs()
                 .text_color(c("blocked"))
                 .overflow_y_scroll()
-                .child(format!("{} did not load:\n\n{}\n\nFix the files; Herdr retries on save.", inst.name, error.as_deref().unwrap_or("?")))
+                .child(tr("window.mod_did_not_load", &[("name", inst.name.as_str()), ("error", error.as_deref().unwrap_or("?"))]))
                 .into_any_element(),
             None => div().into_any_element(),
         }
