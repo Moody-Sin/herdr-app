@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use gpui::*;
 use herdr_shell::action::ShellAction;
 
@@ -31,11 +33,16 @@ pub fn refresh_menus(cx: &mut App) {
     cx.set_menus(menus(&crate::window::layout_names(), shown.as_deref()));
 }
 
+/// The app's built-in text in the current language.
+fn tr(key: &str) -> String {
+    crate::i18n::text(&crate::settings::get().locale, key, &BTreeMap::new())
+}
+
 /// An item that runs a command as keys.json names it (`pane.split:right`).
 /// It is the same action as the key's, so the item shows the person's key.
 fn command(title: &str, command: &str) -> MenuItem {
     MenuItem::Action {
-        name: title.to_owned().into(),
+        name: tr(title).into(),
         action: action(command).unwrap_or_else(|| Box::new(ShellAction::new(command.to_owned()))),
         os_action: None,
         checked: false,
@@ -66,71 +73,78 @@ pub fn dispatch_edit(action: &ShellAction, terminal_focused: bool, window: &mut 
 pub(crate) fn menus(layouts: &[String], shown: Option<&str>) -> Vec<Menu> {
     let layout_items = layouts
         .iter()
-        .map(|name| command(name, &format!("layout.switch:{name}")).checked(Some(name.as_str()) == shown))
-        .chain([MenuItem::separator(), command("Next Layout", "layout.switch")]);
+        // A layout's name is the person's own text: it stays as it is.
+        .map(|name| MenuItem::Action {
+            name: name.clone().into(),
+            action: action(&format!("layout.switch:{name}")).unwrap_or_else(|| Box::new(ShellAction::new(format!("layout.switch:{name}")))),
+            os_action: None,
+            checked: Some(name.as_str()) == shown,
+            disabled: false,
+        })
+        .chain([MenuItem::separator(), command("menu.macos_next_layout", "layout.switch")]);
     vec![
-        Menu::new("Herdr").items([
-            command("What's New", "app.whats_new"),
-            command("Check for Updates…", "app.settings:updates"),
+        Menu::new(tr("menu.macos_herdr")).items([
+            command("menu.macos_whats_new", "app.whats_new"),
+            command("menu.macos_check_updates", "app.settings:updates"),
             MenuItem::separator(),
-            command("Settings…", "app.settings"),
+            command("menu.macos_settings", "app.settings"),
             MenuItem::separator(),
-            MenuItem::os_submenu("Services", SystemMenuType::Services),
+            MenuItem::os_submenu(tr("menu.macos_services"), SystemMenuType::Services),
             MenuItem::separator(),
-            command("Hide Herdr", "app.hide"),
-            command("Hide Others", "app.hide_others"),
-            command("Show All", "app.show_all"),
+            command("menu.macos_hide", "app.hide"),
+            command("menu.macos_hide_others", "app.hide_others"),
+            command("menu.macos_show_all", "app.show_all"),
             MenuItem::separator(),
-            command("Quit Herdr", "app.quit"),
+            command("menu.macos_quit", "app.quit"),
         ]),
-        Menu::new("File").items([
-            command("New Tab", "tab.new"),
-            command("New Space", "space.new"),
+        Menu::new(tr("menu.macos_file")).items([
+            command("menu.macos_new_tab", "tab.new"),
+            command("menu.macos_new_space", "space.new"),
             MenuItem::separator(),
-            command("Split Right", "pane.split:right"),
-            command("Split Down", "pane.split:down"),
+            command("menu.macos_split_right", "pane.split:right"),
+            command("menu.macos_split_down", "pane.split:down"),
             MenuItem::separator(),
-            command("Rename Tab…", "tab.rename"),
-            command("Rename Space…", "space.rename"),
+            command("menu.macos_rename_tab", "tab.rename"),
+            command("menu.macos_rename_space", "space.rename"),
             MenuItem::separator(),
-            command("Close Pane", "pane.close"),
-            command("Close Tab", "tab.close"),
-            command("Close Space", "space.close"),
+            command("menu.macos_close_pane", "pane.close"),
+            command("menu.macos_close_tab", "tab.close"),
+            command("menu.macos_close_space", "space.close"),
         ]),
-        Menu::new("Edit").items([
-            MenuItem::os_action("Copy", ShellAction::new("terminal.copy"), OsAction::Copy),
-            MenuItem::os_action("Paste", ShellAction::new("terminal.paste"), OsAction::Paste),
+        Menu::new(tr("menu.macos_edit")).items([
+            MenuItem::os_action(tr("menu.macos_copy"), ShellAction::new("terminal.copy"), OsAction::Copy),
+            MenuItem::os_action(tr("menu.macos_paste"), ShellAction::new("terminal.paste"), OsAction::Paste),
             MenuItem::separator(),
-            command("Find…", "terminal.search"),
+            command("menu.macos_find", "terminal.search"),
         ]),
-        Menu::new("View").items([
-            MenuItem::submenu(Menu::new("Layout").items(layout_items)),
-            command("Toggle Sidebar", "layout.toggle:sidebar"),
-            command("Zoom Pane", "pane.zoom"),
+        Menu::new(tr("menu.macos_view")).items([
+            MenuItem::submenu(Menu::new(tr("menu.macos_layout")).items(layout_items)),
+            command("menu.macos_toggle_sidebar", "layout.toggle:sidebar"),
+            command("menu.macos_zoom_pane", "pane.zoom"),
             MenuItem::separator(),
-            command("Actual Size", "app.zoom_reset"),
-            command("Zoom In", "app.zoom_in"),
-            command("Zoom Out", "app.zoom_out"),
+            command("menu.macos_actual_size", "app.zoom_reset"),
+            command("menu.macos_zoom_in", "app.zoom_in"),
+            command("menu.macos_zoom_out", "app.zoom_out"),
             MenuItem::separator(),
-            command("Command Palette…", "app.palette"),
+            command("menu.macos_palette", "app.palette"),
         ]),
-        Menu::new("Window").items([
-            command("Minimize", "window.minimize"),
-            command("Zoom", "window.maximize"),
+        Menu::new(tr("menu.macos_window")).items([
+            command("menu.macos_minimize", "window.minimize"),
+            command("menu.macos_zoom", "window.maximize"),
             MenuItem::separator(),
-            command("Go to Tab…", "mod.open:picker"),
-            command("Next Tab", "tab.next"),
-            command("Previous Tab", "tab.prev"),
-            command("Next Space", "space.next"),
-            command("Previous Space", "space.prev"),
-            command("Next Agent", "agent.next"),
-            command("Previous Agent", "agent.prev"),
+            command("menu.macos_goto_tab", "mod.open:picker"),
+            command("menu.macos_next_tab", "tab.next"),
+            command("menu.macos_prev_tab", "tab.prev"),
+            command("menu.macos_next_space", "space.next"),
+            command("menu.macos_prev_space", "space.prev"),
+            command("menu.macos_next_agent", "agent.next"),
+            command("menu.macos_prev_agent", "agent.prev"),
         ]),
-        Menu::new("Help").items([
-            command("Keyboard Shortcuts", "app.help"),
-            command("Welcome to Herdr", "app.welcome"),
+        Menu::new(tr("menu.macos_help")).items([
+            command("menu.macos_shortcuts", "app.help"),
+            command("menu.macos_welcome", "app.welcome"),
             MenuItem::separator(),
-            command("Send Feedback…", "app.feedback"),
+            command("menu.macos_feedback", "app.feedback"),
         ]),
     ]
 }

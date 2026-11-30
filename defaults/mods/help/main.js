@@ -11,18 +11,19 @@ const tr = (key, fallback, args) => {
 };
 
 const GROUPS = [
-  ["spaces", /^space\./],
-  ["tabs", /^tab\./],
-  ["panes", /^pane\./],
-  ["agents", /^agent\./],
-  ["terminal", /^terminal\.|^send:/],
-  ["window", /./],
+  ["help.group.spaces", "spaces", /^space\./],
+  ["help.group.tabs", "tabs", /^tab\./],
+  ["help.group.panes", "panes", /^pane\./],
+  ["help.group.agents", "agents", /^agent\./],
+  ["help.group.terminal", "terminal", /^terminal\.|^send:/],
+  ["help.group.window", "window", /./],
 ];
 
+// A command's own name is the person's own text: it stays as it is.
 function label(action) {
-  if (action.startsWith("send:")) return "type " + JSON.stringify(action.slice(5));
+  if (action.startsWith("send:")) return tr("help.action.send", "type {text}", { text: JSON.stringify(action.slice(5)) });
   const [name, arg] = action.split(":");
-  const words = name.replace(/[._]/g, " ");
+  const words = tr(`help.action.${name}`, name.replace(/[._]/g, " "));
   return arg ? `${words} ${arg}` : words;
 }
 
@@ -41,10 +42,10 @@ export default class Help extends View {
     const f = this.filter.toLowerCase();
     const all = keys().filter((k) => !f || k.keys.includes(f) || label(k.action).includes(f));
     const seen = new Set();
-    const groups = GROUPS.map(([name, re]) => {
+    const groups = GROUPS.map(([key, name, re]) => {
       const rows = all.filter((k) => !seen.has(k) && re.test(k.action) && (seen.add(k) || true));
-      return [name, rows];
-    }).filter(([, rows]) => rows.length > 0);
+      return [key, name, rows];
+    }).filter(([, , rows]) => rows.length > 0);
     return v_flex()
       .id("help")
       .track_focus(this.handle)
@@ -74,10 +75,10 @@ export default class Help extends View {
           .py(2)
           .gap(10)
           .children(
-            groups.map(([name, rows]) =>
+            groups.map(([key, name, rows]) =>
               v_flex()
                 .gap(2)
-                .child(div().text_size(11.5).font_medium().text_color(t.dim).child(name))
+                .child(div().text_size(11.5).font_medium().text_color(t.dim).child(tr(key, name)))
                 .children(
                   rows.map((k) =>
                     h_flex()
@@ -85,7 +86,7 @@ export default class Help extends View {
                       .px(8)
                       .rounded(7)
                       .items_center()
-                      .child(div().w(190).text_color(t.accent).child(k.keys + (k.section !== "global" ? `  (${k.section})` : "")))
+                      .child(div().w(190).text_color(t.accent).child(k.keys + (k.section !== "global" ? `  (${tr(`help.section.${k.section}`, k.section)})` : "")))
                       .child(div().text_color(t.foreground).child(label(k.action))),
                   ),
                 ),

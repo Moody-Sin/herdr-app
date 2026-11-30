@@ -10,7 +10,12 @@
 //   clippy   the Office Assistant (a floating window)
 
 import { View, div } from "gpui-kit";
-import { props } from "herdr";
+import { props, translate } from "herdr";
+
+const tr = (key, fallback, args) => {
+  const text = typeof translate === "function" ? translate(key, args) : key;
+  return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
+};
 import Taskbar from "./taskbar.js";
 import Desktop from "./desktop.js";
 import PaneWindow from "./window.js";
@@ -31,7 +36,7 @@ export default class Win98 extends View {
   }
 
   render(cx) {
-    if (!this.role) return div().child(`win98: no role "${props()?.role}"`);
+    if (!this.role) return div().child(tr("win98.no_role", "win98: no role \"{role}\"", { role: props()?.role }));
     return this.role.render(cx);
   }
 }

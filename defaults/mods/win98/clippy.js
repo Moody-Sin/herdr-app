@@ -58,7 +58,7 @@ export default class Clippy {
       const index = this.tip % TIPS.length;
       balloon = this.balloon(u, tr(`win98.tip_${index + 1}`, TIPS[index]), [
         [tr("win98.next_tip", "Next tip"), () => (this.tip = (this.tip + 1) % TIPS.length)],
-        ["Close", () => (this.tip = null)],
+        [tr("win98.close_tip", "Close"), () => (this.tip = null)],
         [tr("win98.hide_me", "Hide me"), () => setShared("win98.clippy", "off")],
       ]);
     }

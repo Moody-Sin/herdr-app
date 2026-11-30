@@ -167,16 +167,16 @@ export default class MachineAdd extends View {
     const command = `sudo loginctl enable-linger -- ${shellArg(m.logout_linger_user ?? "<user>")}`;
     return v_flex().id(`ma-logout-${m.name}`).mx(10).mb(8).p(12).gap(8).rounded(10)
       .bg(t.blocked + "14").border_1().border_color(t.blocked + "40")
-      .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(`Agents on ${m.name} stop when you disconnect`))
+      .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(tr("machine.disconnect_title", "Agents on {name} stop when you disconnect", { name: m.name })))
       .child(div().text_size(12.5).line_height("18px").text_color(t.muted)
         .child(tr("machine.server_warning", "The server ends your programs when your last login closes, for example when your laptop sleeps.")))
-      .child(div().text_size(12.5).text_color(t.muted).child(`Run this on ${m.name} once:`))
+      .child(div().text_size(12.5).text_color(t.muted).child(tr("machine.run_once", "Run this on {name} once:", { name: m.name })))
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().min_w(0).text_size(12).text_color(t.foreground).child(command))
         .child(div().id(`ma-logout-copy-${m.name}`).px(10).py(4).rounded(6).bg(t.raised).text_color(t.foreground)
           .text_size(12).cursor_pointer().hover(s => s.bg(t.hover))
           .on_click((_e, cx) => { cx.write_to_clipboard(command); this.copiedCommand = command; cx.notify(); })
-          .child(this.copiedCommand === command ? "Copied" : "Copy")));
+          .child(this.copiedCommand === command ? tr("common.copied", "Copied") : tr("common.copy", "Copy"))));
   }
 
   macCard(t, target) {
@@ -190,7 +190,7 @@ export default class MachineAdd extends View {
       .bg(t.blocked + "14")
       .border_1()
       .border_color(t.blocked + "40")
-      .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(`${mac.name} is a Mac: allow its folders once`))
+      .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(tr("machine.mac_allow", "{name} is a Mac: allow its folders once", { name: mac.name })))
       .child(
         div()
           .text_size(12.5)
@@ -222,7 +222,7 @@ export default class MachineAdd extends View {
                 this.opened[target] = true;
                 cx.notify();
               })
-              .child(`Open the setting on ${mac.name}`),
+              .child(tr("machine.open_setting", "Open the setting on {name}", { name: mac.name })),
           )
           .when(Boolean(this.opened[target]), (el) => el.child(div().text_size(12).text_color(t.dim).child(tr("machine.open", "It's open on the Mac's screen.")))),
       );
@@ -245,7 +245,7 @@ export default class MachineAdd extends View {
         .id(`ma-copy-${target}`).px(10).py(4).rounded(6).bg(t.raised).text_color(t.foreground)
         .text_size(12).cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => { cx.write_to_clipboard(command); this.copiedCommand = command; cx.notify(); })
-        .child(this.copiedCommand === command ? "Copied" : "Copy"))));
+        .child(this.copiedCommand === command ? tr("common.copied", "Copied") : tr("common.copy", "Copy")))));
   }
 
   row(t, target, label, sub) {
@@ -327,7 +327,7 @@ export default class MachineAdd extends View {
           .children(
             this.hosts === null
               ? [div().px(10).py(8).text_size(12.5).text_color(t.dim).child(tr("machine.reading_ssh", "Reading ~/.ssh/config…"))]
-              : hosts.filter(h => !this.isAdded(h.alias)).map((h) => this.row(t, h.alias, h.alias, [h.user, h.hostname].filter(Boolean).join("@") || (h.aliases.length ? `also ${h.aliases.join(", ")}` : ""))),
+              : hosts.filter(h => !this.isAdded(h.alias)).map((h) => this.row(t, h.alias, h.alias, [h.user, h.hostname].filter(Boolean).join("@") || (h.aliases.length ? tr("machine.also", "also {aliases}", { aliases: h.aliases.join(", ") }) : ""))),
           ),
       )
       .when(this.added.length > 0, el => el.child(v_flex().id("ma-added").max_h(280).min_h(0).overflow_y_scroll()

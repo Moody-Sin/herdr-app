@@ -39,6 +39,16 @@ const KIND_TITLE = {
 
 const locale = () => settings()?.locale ?? "en-US";
 
+// The mod engine has no Intl: Date's locale formats ignore the language.
+const WEEKDAYS = {
+  "en-US": ["S", "M", "T", "W", "T", "F", "S"],
+  "zh-CN": ["日", "一", "二", "三", "四", "五", "六"],
+};
+const MONTHS = {
+  "en-US": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  "zh-CN": ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
+};
+
 function lines(text) {
   return String(text ?? "")
     .split("\n")
@@ -476,7 +486,7 @@ export default class Dialog {
               .gap(u(2))
               .child("Herdr 98")
               .child(tr("win98.version_line", "Version {version} Second Edition", { version: up?.app?.version ?? "4.10.1998" }))
-              .child("Copyright \u00a9 1981-2026 The Herd Corp.")
+              .child(tr("win98.copyright", "Copyright \u00a9 1981-2026 The Herd Corp."))
               .child(div().h(u(6)))
               .child(tr("win98.licensed_to", "This product is licensed to:"))
               .child(div().pl(u(12)).child(userName()))
@@ -486,7 +496,7 @@ export default class Dialog {
               .child(div().h(u(4)))
               .child(tr("win98.terminals_running", "Terminals running:  {count}", { count: n }))
               .child(tr("win98.agents_at_work", "Agents at work:  {count}", { count: a }))
-              .child(`herdr-core:  ${up?.core?.version ?? "?"}`)
+              .child(tr("win98.core_version", "herdr-core:  {version}", { version: up?.core?.version ?? "?" }))
               .child(tr("win98.memory", "Physical memory available to agents:  64.0 MB RAM")),
           ),
       )
@@ -667,7 +677,7 @@ export default class Dialog {
     for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
     const cal = v_flex()
       .bg(C.white)
-      .child(h_flex().bg(C.gray).text_color(C.white).children([0, 1, 2, 3, 4, 5, 6].map((i) => div().w(u(22)).flex().justify_center().child(new Date(2024, 0, 7 + i).toLocaleDateString(locale(), { weekday: "narrow" })))))
+      .child(h_flex().bg(C.gray).text_color(C.white).children((WEEKDAYS[locale()] ?? WEEKDAYS["en-US"]).map((x) => div().w(u(22)).flex().justify_center().child(x))))
       .children(
         weeks.map((w) =>
           h_flex().children(
@@ -684,8 +694,10 @@ export default class Dialog {
           ),
         ),
       );
-    const month = d.toLocaleDateString(locale(), { month: "long" });
-    const time = d.toLocaleTimeString(locale());
+    const h12 = d.getHours() % 12 || 12;
+    const m = String(d.getMinutes()).padStart(2, "0");
+    const month = (MONTHS[locale()] ?? MONTHS["en-US"])[mo];
+    const time = `${h12}:${m} ${d.getHours() >= 12 ? "PM" : "AM"}`;
     const offset = -d.getTimezoneOffset();
     const offsetHours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
     const offsetMinutes = String(Math.abs(offset) % 60).padStart(2, "0");
@@ -736,7 +748,7 @@ export default class Dialog {
                 .px(u(1))
                 .text_center()
                 .when(i === this.sel, (el) => el.bg(C.select).text_color(C.selectText))
-                .child(label(it.label)),
+                .child(label(it.label, { raw: it.raw })),
             ),
         ),
       );
@@ -759,6 +771,7 @@ export default class Dialog {
     const letters = "CDEFGHIJKLMNOPQRSTUVWXYZ";
     const items = spaces().map((s, i) => ({
       label: `${s.name} (${letters[i] ?? "Z"}:)`,
+      raw: true,
       icon: s.machine ? "netdrive" : "drive",
       act: { run: ["space.select", { id: s.id }] },
     }));
@@ -773,6 +786,7 @@ export default class Dialog {
       { label: "This computer", icon: "computer", act: { dialog: { kind: "prompt", title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", command: { name: "space.new", args: { machine: "" } } } } },
       ...this.machines.map((m) => ({
         label: m.name,
+        raw: true,
         icon: "computer",
         act: { dialog: { kind: "prompt", title: tr("win98.new_space_on", "New Space on {name}", { name: m.name }), text: tr("win98.type_new_space_on", "Type a name for the new space on {name}:", { name: m.name }), icon: "netdrive", command: { name: "space.new", args: { machine: m.name } } } },
       })),
@@ -897,7 +911,7 @@ export default class Dialog {
         network: () => this.renderNetwork(u),
         bin: () => this.renderBin(u),
         welcome: () => this.renderWelcome(u),
-      }[this.kind]?.() ?? div().p(u(10)).child(`Unknown dialog ${this.kind}`);
+      }[this.kind]?.() ?? div().p(u(10)).child(tr("win98.unknown_dialog", "Unknown dialog {kind}", { kind: this.kind }));
     const explorerish = ["mycomputer", "network", "bin"].includes(this.kind);
     const iconFor = { mycomputer: "computer", network: "network", bin: "bin", display: "display", run: "run", taskman: "taskman", datetime: "clock" }[this.kind];
     return root(

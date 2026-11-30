@@ -10,15 +10,21 @@ const PAGES = 4;
 const ASK = "Read ~/.config/herdr-app/AGENTS.md, then tell me what you can change in Herdr.";
 const MIGRATE = "Read `herdr-app --skill`, then migrate my keybinds and settings from ~/.config/herdr/config.toml";
 const APPEARANCES = [
-  [null, "System"],
-  ["light", "Light"],
-  ["dark", "Dark"],
+  [null, "settings.system"],
+  ["light", "settings.light"],
+  ["dark", "settings.dark"],
 ];
 // The panels the layout offers (its "panel-body" stack), as the tab bar's buttons.
+// The titles are keys: they are translated when the card is drawn, so a
+// language change shows up without a restart.
 const PANELS = [
-  { id: "files", icon: "files", title: translate("welcome.panel_files_title"), about: translate("welcome.panel_files_about") },
-  { id: "changes", icon: "git-compare", title: translate("welcome.panel_changes_title"), about: translate("welcome.panel_changes_about") },
+  { id: "files", icon: "files", title: "welcome.panel_files_title", titleFallback: "Files", about: "welcome.panel_files_about", aboutFallback: "The folder you're in as a tree. Open a file to read it, highlighted." },
+  { id: "changes", icon: "git-compare", title: "welcome.panel_changes_title", titleFallback: "Changes", about: "welcome.panel_changes_about", aboutFallback: "What your agents changed: every file with its diff, and a commit box." },
 ];
+const panelText = (key, fallback) => {
+  const text = translate(key);
+  return text === key ? fallback : text;
+};
 
 // The key bound to a command, as people press it: "Ctrl+Shift+P".
 function bound(action) {
@@ -167,9 +173,9 @@ export default class Welcome extends View {
       .border_color(t.border)
       .bg(t.chrome)
       .children(
-        items.map(([value, label]) =>
+        items.map(([value, key]) =>
           div()
-            .id(`w-seg-${label}`)
+            .id(`w-seg-${key}`)
             .px(11)
             .py(4)
             .rounded(6)
@@ -179,7 +185,7 @@ export default class Welcome extends View {
             .when(now !== value, (el) => el.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
             .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
             .on_click((_e, cx) => onPick(value, cx))
-            .child(label),
+            .child(translate(key)),
         ),
       );
   }
@@ -373,10 +379,10 @@ export default class Welcome extends View {
             h_flex()
               .gap(8)
               .items_center()
-              .child(div().text_size(13.5).font_semibold().text_color(t.foreground).child(p.title))
+              .child(div().text_size(13.5).font_semibold().text_color(t.foreground).child(panelText(p.title, p.titleFallback)))
               .child(div().px(6).py(0.5).rounded(5).bg(t.hover).text_size(11).text_color(t.dim).child(`mods/${p.id}`)),
           )
-          .child(this.para(t, p.about)),
+          .child(this.para(t, panelText(p.about, p.aboutFallback))),
       )
       .child(
         div()

@@ -807,6 +807,10 @@ What's about the user, never a look:
   same choice. It changes built-in text only: command names, settings keys,
   terminal output, agent titles and your own mods' text stay as they are.
   Mods read it with `settings().locale` and translate with `translate(key, args)`.
+  `translate` returns the key itself when it has no entry, so a mod keeps
+  working with an older Herdr. The keys ship in `locales/en-US.json` and
+  `locales/zh-CN.json` under the app's folder; a mod that wants its own
+  translations keeps them in its own files.
 - `zoom` scales the whole app: terminals, mods, the layout's px sizes
   (0.5 to 3; the zoom keys change it). Write sizes as designed at zoom 1.
 - `sounds`: `{ "enabled": true, "done": "<file>", "blocked": "<file>" }`.

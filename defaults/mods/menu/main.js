@@ -62,25 +62,25 @@ function items(p, git) {
     }
     case "tab":
       return [
-        ["Rename", "tab.rename", { id: tg.id }],
+        [tr("menu.rename_tab", "Rename tab"), "tab.rename", { id: tg.id }],
         [tr("menu.new_tab", "New tab"), "tab.new", { space: tg.space }],
-        [tr("menu.close", "Close"), "tab.close", { id: tg.id }],
+        [tr("menu.close_tab", "Close tab"), "tab.close", { id: tg.id }],
       ];
     case "space":
       return [
-        ["Rename", "space.rename", { id: tg.id }],
+        [tr("menu.rename_space", "Rename space"), "space.rename", { id: tg.id }],
         ...(git ? [[tr("menu.new_worktree", "New worktree"), "worktree", { space: tg.id, action: "new" }], [tr("menu.open_worktree", "Open worktree"), "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git === "linked" ? [[tr("menu.remove_worktree", "Remove worktree"), "worktree", { space: tg.id, action: "remove" }]] : []),
-        ["Close", "space.close", { id: tg.id }],
+        [tr("menu.close_space", "Close space"), "space.close", { id: tg.id }],
       ];
     default:
       return [
         [tr("menu.new_space", "New space"), "space.new", {}],
         [tr("menu.keybinds", "Keybinds"), "app.help", {}],
-        [tr("menu.theme", "Theme: graphite", { name: "graphite" }), "app.theme", { name: "graphite" }],
-        [tr("menu.theme", "Theme: ink", { name: "ink" }), "app.theme", { name: "ink" }],
-        [tr("menu.theme", "Theme: moss", { name: "moss" }), "app.theme", { name: "moss" }],
-        [tr("menu.theme", "Theme: atom one dark", { name: "atom one dark" }), "app.theme", { name: "atom-one-dark" }],
+        [tr("menu.theme", "Theme: {name}", { name: "graphite" }), "app.theme", { name: "graphite" }],
+        [tr("menu.theme", "Theme: {name}", { name: "ink" }), "app.theme", { name: "ink" }],
+        [tr("menu.theme", "Theme: {name}", { name: "moss" }), "app.theme", { name: "moss" }],
+        [tr("menu.theme", "Theme: {name}", { name: "atom one dark" }), "app.theme", { name: "atom-one-dark" }],
       ];
   }
 }

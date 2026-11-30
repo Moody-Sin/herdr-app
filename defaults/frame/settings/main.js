@@ -17,9 +17,9 @@ const sections = () => [
 
 const LOOKS = { main: "Herdr", terminals: "Terminals", win98: "Herdr 98" };
 const APPEARANCES = [
-  [null, "System"],
-  ["light", "Light"],
-  ["dark", "Dark"],
+  [null, "settings.system"],
+  ["light", "settings.light"],
+  ["dark", "settings.dark"],
 ];
 const LOCALES = [
   ["en-US", "English"],
@@ -65,7 +65,7 @@ export default class Settings extends View {
       if (this.section === "machines") await this.loadMachines();
       cx.notify();
     });
-    // After translate("settings.check_now"): follow the look (the answer comes from the app), then
+    // After "Check now": follow the look (the answer comes from the app), then
     // "Up to date" for a moment.
     cx.timer.every(300, (cx) => {
       if (!this.asked) return;
@@ -341,9 +341,9 @@ export default class Settings extends View {
       .border_color(t.border)
       .bg(t.background)
       .children(
-        APPEARANCES.map(([value, label]) =>
+        APPEARANCES.map(([value, key]) =>
           div()
-            .id(`st-ap-${label}`)
+            .id(`st-ap-${key}`)
             .px(12)
             .py(4)
             .rounded(6)
@@ -357,7 +357,7 @@ export default class Settings extends View {
                 else p.appearance = value;
               }, cx),
             )
-            .child(label),
+            .child(translate(key)),
         ),
       );
   }

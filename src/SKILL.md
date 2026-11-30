@@ -162,7 +162,10 @@ those files or the generated guide. The app rewrites them on start.
   interface language; Settings > Look has the same choice. Absent or unknown
   values show English. It affects built-in text only, so do not translate
   command names, keys, file names or the person's own mod text. Mods read
-  `settings().locale` and render built-in strings with `translate(key, args)`.
+  `settings().locale` and render built-in strings with `translate(key, args)`;
+  it returns the key itself when there is no entry, so a mod keeps working
+  with an older Herdr. The built-in keys live in `locales/en-US.json` and
+  `locales/zh-CN.json` under the app's folder.
 - `worktrees.directory` in settings.json sets the shipped New worktree destination,
   e.g. `{"worktrees":{"directory":"~/Developer/worktrees"}}`. Default:
   `~/.herdr/worktrees`; checkouts use `<directory>/<repo>/<branch>` (slashes in

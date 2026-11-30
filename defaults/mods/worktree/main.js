@@ -135,7 +135,7 @@ export default class Worktree extends View {
     this.text = props()?.branch ?? "";
     this.list = undefined; // open: the checkouts, once read
     this.at = 0;
-    this.input = InputState.new({ value: this.text, placeholder: this.opening ? "filter worktrees" : "branch name" });
+    this.input = InputState.new({ value: this.text, placeholder: this.opening ? tr("worktree.filter_placeholder", "filter worktrees") : tr("worktree.branch_placeholder", "branch name") });
     this.input.on("change", (_e, cx) => { this.text = this.input.value(); this.error = ""; this.at = 0; cx.notify(); });
     this.input.on("submit", (_e, cx) => this.go(cx));
     this.inputFocused = true;
@@ -313,7 +313,9 @@ export default class Worktree extends View {
         )
         .child(div().truncate().text_size(11.5).text_color(t.dim).child(tilde(c.path, this.userHome ?? "")));
     };
-    const count = rows.length === all.length ? `${all.length} checkouts` : `${rows.length}/${all.length} checkouts`;
+    const count = rows.length === all.length
+      ? tr("worktree.checkouts", "{count} checkouts", { count: all.length })
+      : tr("worktree.checkouts_of", "{count}/{total} checkouts", { count: rows.length, total: all.length });
     return v_flex()
       .id("worktree")
       .track_focus(this.handle)
@@ -323,9 +325,9 @@ export default class Worktree extends View {
       .gap(10)
       .bg(t.popover)
       .text_size(13)
-      .child(h_flex().child(div().flex_1().font_semibold().text_color(t.foreground).child(`Open worktree${r ? ` of ${r.name}` : ""}`)).child(div().text_size(11).text_color(t.dim).child(r ? count : "")))
+      .child(h_flex().child(div().flex_1().font_semibold().text_color(t.foreground).child(r ? tr("worktree.open_title_of", "Open worktree of {name}", { name: r.name }) : tr("worktree.open_title", "Open worktree"))).child(div().text_size(11).text_color(t.dim).child(r ? count : "")))
       .when(r === undefined || (r && this.list === undefined), (el) => el.child(div().text_color(t.muted).child("\u2026")))
-      .when(r === null, (el) => el.child(div().text_color(t.muted).child(`${this.folder ? tilde(this.folder, this.userHome ?? "") : "This folder"} is not in a git repository.`)))
+      .when(r === null, (el) => el.child(div().text_color(t.muted).child(tr("worktree.not_repo", "{folder} is not in a git repository.", { folder: this.folder ? tilde(this.folder, this.userHome ?? "") : tr("worktree.this_folder", "This folder") }))))
       .when(Boolean(r && this.list), (el) =>
         el
           .child(Input.new(this.input).h(32).px(10).items_center().rounded(6).border(1).border_color(this.inputFocused ? t.accent : t.input).bg(t.background).text_color(t.foreground))
@@ -405,7 +407,13 @@ export default class Worktree extends View {
           .text_color(t.dim)
           .gap(6)
           .when(this.busy, (el) => el.child(div().frames(["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"], 90)))
-          .child(this.busy ? "working…" : blocked ? "esc close" : remove ? "↵ remove · esc cancel" : "↵ create · esc cancel"),
+          .child(this.busy
+            ? tr("worktree.working", "working…")
+            : blocked
+              ? tr("worktree.esc_close", "esc close")
+              : remove
+                ? tr("worktree.remove_hint", "↵ remove · esc cancel")
+                : tr("worktree.create_hint", "↵ create · esc cancel")),
       );
   }
 }

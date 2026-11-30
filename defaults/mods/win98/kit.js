@@ -62,10 +62,14 @@ function keyOf(text) {
   return `win98.${String(text ?? "").replace(/&/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
 }
 
-/** A label in the Win98 font. `&File` underlines the F (its access key). */
+/**
+ * A label in the Win98 font. `&File` underlines the F (its access key).
+ * `o.raw` keeps the text as it is: it is the person's own name, not a
+ * built-in label, and must not be translated.
+ */
 export function label(text, o = {}) {
   const raw = String(text ?? "");
-  const s = tr(keyOf(raw), raw);
+  const s = o.raw ? raw : tr(keyOf(raw), raw);
 
   const amp = o.noAccess ? -1 : s.indexOf("&");
   let el;

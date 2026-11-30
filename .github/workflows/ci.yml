@@ -153,7 +153,7 @@ jobs:
           ~/.bun/bin/bun test scripts/api-lock.test.ts
       - name: Check locales
         if: matrix.platform == 'linux-x86_64'
-        run: ~/.bun/bin/bun test scripts/locales.test.ts scripts/win98-locales.test.ts
+        run: ~/.bun/bin/bun test scripts/locales.test.ts scripts/locale-coverage.test.ts scripts/win98-locales.test.ts
       - name: Check documentation
         if: matrix.platform == 'linux-x86_64'
         run: |

@@ -26,7 +26,13 @@ const AGENTS = [
   ["crush", "Crush", "icons/crush.svg"],
 ];
 
-const GAMES = { mines: [tr("win98.mines", "Mines"), "mines"], sol: [tr("win98.solitaire", "Solitaire"), "sol"] };
+const GAMES = { mines: ["win98.mines", "Mines", "mines"], sol: ["win98.solitaire", "Solitaire", "sol"] };
+// The name is a key: it is translated when the button is drawn, so a language
+// change shows up without a restart.
+const gameName = (key, fallback) => {
+  const text = tr(key, fallback);
+  return text === key ? fallback : text;
+};
 
 function lead(all, tab) {
   const mine = all.filter((p) => p.tab === tab);
@@ -41,8 +47,22 @@ function clock(d) {
   return `${h}:${m} ${pm ? "PM" : "AM"}`;
 }
 
+// The mod engine has no Intl: Date's locale formats ignore the language.
+const WEEKDAYS = {
+  "en-US": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  "zh-CN": ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"],
+};
+const MONTHS = {
+  "en-US": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  "zh-CN": ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
+};
+
 function longDate(d) {
-  return d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  const locale = settings()?.locale ?? "en-US";
+  const day = WEEKDAYS[locale]?.[d.getDay()] ?? WEEKDAYS["en-US"][d.getDay()];
+  const month = MONTHS[locale]?.[d.getMonth()] ?? MONTHS["en-US"][d.getMonth()];
+  const date = `${month} ${d.getDate()}, ${d.getFullYear()}`;
+  return locale === "zh-CN" ? `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${day}` : `${day}, ${date}`;
 }
 
 /** Seconds since the Herdr app started (exec's parent), or null where ps can't say. */
@@ -203,6 +223,7 @@ export default class Taskbar {
     }));
     const spaceItems = spaces().map((p, i) => ({
       label: `${i < 9 ? `&${i + 1} ` : ""}${p.name}`,
+      raw: true,
       icon: p.active ? "folder-open" : "folder",
       act: { run: ["space.select", { id: p.id }] },
     }));
@@ -256,10 +277,10 @@ export default class Taskbar {
         ],
       },
       { label: "&Help", icon: "help", act: { run: ["app.help", {}] } },
-      { label: "&Run...", icon: "run", act: { dialog: { kind: "run" } } },
+      { label: tr("win98.run", "&Run..."), raw: true, icon: "run", act: { dialog: { kind: "run" } } },
       { sep: true },
-      { label: tr("win98.log_off_user", "&Log Off {user}...", { user: userName() }), icon: "logoff", act: { dialog: { kind: "logoff" } } },
-      { label: tr("win98.shut_down_menu", "Sh&ut Down..."), icon: "shutdown", act: { dialog: { kind: "shutdown" } } },
+      { label: tr("win98.log_off_user", "&Log Off {user}...", { user: userName() }), raw: true, icon: "logoff", act: { dialog: { kind: "logoff" } } },
+      { label: tr("win98.shut_down_menu", "Sh&ut Down..."), raw: true, icon: "shutdown", act: { dialog: { kind: "shutdown" } } },
     ];
   }
 
@@ -338,7 +359,8 @@ export default class Taskbar {
   }
 
   gameButton(u, key, state) {
-    const [name, ico] = GAMES[key];
+    const [nameKey, nameFallback, ico] = GAMES[key];
+    const name = gameName(nameKey, nameFallback);
     const open = state === "open";
     const face = h_flex()
       .relative()

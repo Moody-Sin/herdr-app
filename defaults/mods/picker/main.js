@@ -194,11 +194,15 @@ export default class Picker extends View {
           .when(r === sel, (el) => el.bg(t.hover).text_color(t.foreground))
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => this.go(r, cx))
-          .child(`earlier: ${r.count} quiet space${r.count > 1 ? "s" : ""} ${this.showEarlier ? "▴" : "▾"}`);
+          .child(`${r.count === 1 ? tr("picker.earlier", "earlier: {count} quiet space", { count: r.count }) : tr("picker.earlier_plural", "earlier: {count} quiet spaces", { count: r.count })} ${this.showEarlier ? "▴" : "▾"}`);
       }
       const on = r === sel;
       if (r.kind === "new" || r.kind === "space") {
-        const label = r.kind === "new" ? "new tab" : r.machine ? `new space on ${r.machine}` : "new space";
+        const label = r.kind === "new"
+          ? tr("picker.new_tab", "new tab")
+          : r.machine
+            ? tr("picker.new_space_on", "new space on {machine}", { machine: r.machine })
+            : tr("picker.new_space", "new space");
         return h_flex()
           .id(r.kind === "new" ? "pk-new" : `pk-space-${r.machine ?? "here"}`)
           .mx(4)

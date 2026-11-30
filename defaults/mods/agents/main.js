@@ -64,10 +64,13 @@ const kidStatus = (k, listed) => {
   const s = k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
+// The label is a key: it is translated when the list is drawn, so a language
+// change shows up without a restart.
 const SORTS = [
-  { id: "priority", label: translate("agents.sort.priority"), icon: "clock" },
-  { id: "grouped", label: translate("agents.sort.grouped"), icon: "layers" },
+  { id: "priority", label: "agents.sort.priority", fallback: "Priority", icon: "clock" },
+  { id: "grouped", label: "agents.sort.grouped", fallback: "Grouped by space", icon: "layers" },
 ];
+const sortLabel = (s) => translate(s.label) === s.label ? s.fallback : translate(s.label);
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
 const SECTION = () => ({ 4: translate("agents.section.needs_you"), 3: translate("agents.section.done"), 2: translate("agents.section.working"), 1: translate("agents.section.idle") });
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
@@ -167,7 +170,7 @@ export default class Agents extends View {
           closeOverlay(props().overlay);
         })
         .child(svg(`mods/workspace-chrome/${s.icon}.svg`).size(14).flex_none().text_color(t.muted))
-        .child(div().flex_1().child(s.label))
+        .child(div().flex_1().child(sortLabel(s)))
         .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))));
   }
 
@@ -449,7 +452,7 @@ export default class Agents extends View {
                 .text_color(t.dim)
                 .hover((s) => s.text_color(t.foreground))
                 .on_click(() => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))
-                .tooltip(translate("agents.sort_tooltip", { label: sort.label }))
+                .tooltip(translate("agents.sort_tooltip", { label: sortLabel(sort) }))
                 .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
             ),
         ),

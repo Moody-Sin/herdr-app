@@ -110,8 +110,10 @@ just install
 界面文案位于 `defaults/locales/en-US.json` 与 `defaults/locales/zh-CN.json`，两者的键、占位符必须互相一致，且每个键都要被界面用到：
 
 ```sh
-bun test scripts/locales.test.ts scripts/win98-locales.test.ts
+bun test scripts/locales.test.ts scripts/locale-coverage.test.ts scripts/win98-locales.test.ts
 ```
+
+`locale-coverage.test.ts` 扫描内置界面里漏翻译的硬编码英文；`win98-locales.test.ts` 扫描 Win98 布局里的标签。
 
 ### 对比绘制改动
 
