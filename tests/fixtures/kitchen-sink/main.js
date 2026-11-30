@@ -115,6 +115,7 @@ import {
   terminalRows,
   focused,
   layout,
+  layoutOptions,
   layouts,
   commands,
   window as herdrWindow,
@@ -443,6 +444,7 @@ export default class KitchenSink extends View {
     void terminalRows("t1", 0, 5);
     void focused();
     void layout();
+    void layoutOptions();
     void layouts();
     void commands();
     void herdrWindow();
