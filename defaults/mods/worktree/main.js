@@ -21,10 +21,10 @@ function place(s, all = panes()) {
 async function root(userHome) {
   const raw = await readTextFile(`${appHome()}/settings.json`);
   const directory = (raw === null ? {} : JSON.parse(raw))?.worktrees?.directory ?? "~/.herdr/worktrees";
-  if (typeof directory !== "string" || !directory.trim()) throw new Error("worktrees.directory must be a non-empty path.");
+  if (typeof directory !== "string" || !directory.trim()) throw new Error(tr("worktree.dir_non_empty", "worktrees.directory must be a non-empty path."));
   let path = directory.replace(/\\/g, "/");
   if (path === "~" || path.startsWith("~/")) path = userHome.replace(/\\/g, "/").replace(/\/$/, "") + path.slice(1);
-  if (!path.startsWith("/") && !/^[A-Za-z]:\//.test(path)) throw new Error("worktrees.directory must be an absolute path or start with ~/.");
+  if (!path.startsWith("/") && !/^[A-Za-z]:\//.test(path)) throw new Error(tr("worktree.dir_absolute", "worktrees.directory must be an absolute path or start with ~/."));
   return path.replace(/\/+$/, "");
 }
 // Home as ~ (git says C:/Users/x where Windows says C:\Users\x).

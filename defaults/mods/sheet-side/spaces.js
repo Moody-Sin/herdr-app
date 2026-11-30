@@ -12,6 +12,18 @@ const tr = (key, fallback, args) => {
   return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
 };
 
+const STATE_KEYS = {
+  asleep: ["spaces.state_asleep", "asleep"],
+  connecting: ["spaces.state_connecting", "connecting"],
+  needs_update: ["spaces.state_needs_update", "needs update"],
+  unavailable: ["spaces.state_unavailable", "unavailable"],
+};
+const stateLabel = (state) => {
+  const key = state ?? "asleep";
+  const entry = STATE_KEYS[key];
+  return entry ? tr(entry[0], entry[1]) : key.replace(/_/g, " ");
+};
+
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
 export function place(s, ps) {
@@ -422,7 +434,7 @@ export class SpaceList {
       const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
       const badge = div().absolute().right(-3).bottom(-2).size(6).rounded(3).border_1().border_color(t.chrome).bg(connected ? t.ansi2 : t.dim);
       const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
-        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().rounded(6).tooltip(login ? tr("spaces.needs_login_tooltip", "{machine} needs a login: run {command}. Click to Copy.", { machine: m, command: login }) : m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : tr("settings.this_computer", "This computer")))
+        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().rounded(6).tooltip(login ? tr("spaces.needs_login_tooltip", "{machine} needs a login: run {command}. Click to Copy.", { machine: m, command: login }) : m ? `${m} · ${connected ? tr("welcome.connected", "connected") : stateLabel(machine?.state)}` : tr("settings.this_computer", "This computer")))
         .cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => {
           if (collapsed && login) { run("app.settings", { section: "machines" }); return; }
@@ -436,7 +448,7 @@ export class SpaceList {
         .when(!collapsed, el => el.child(icon))
         .when(collapsed, el => el.child(div().relative().flex_none().child(icon).when(Boolean(m), el => el.child(badge))))
         .when(!collapsed, el => el.child(div().flex_1().truncate().child(m ?? tr("settings.this_computer", "This computer")))
-          .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
+          .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child(stateLabel(machine?.state))))
           .when(rebuilt, el => el.child(h_flex().flex_none().gap(3).items_center()
             .child(div().max_w(140).truncate().child(repair?.error || tr("spaces.rebuilt_state", "rebuilt ·")))
             .child(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted)

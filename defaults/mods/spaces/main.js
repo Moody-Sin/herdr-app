@@ -12,6 +12,18 @@ const tr = (key, fallback, args) => {
   return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
 };
 
+const STATE_KEYS = {
+  asleep: ["spaces.state_asleep", "asleep"],
+  connecting: ["spaces.state_connecting", "connecting"],
+  needs_update: ["spaces.state_needs_update", "needs update"],
+  unavailable: ["spaces.state_unavailable", "unavailable"],
+};
+const stateLabel = (state) => {
+  const key = state ?? "asleep";
+  const entry = STATE_KEYS[key];
+  return entry ? tr(entry[0], entry[1]) : key.replace(/_/g, " ");
+};
+
 function find(node, id) {
   if (node?.id === id) return node;
   for (const child of node?.children ?? []) {
@@ -391,7 +403,7 @@ export default class Spaces extends View {
           login
             ? tr("spaces.needs_login_tooltip", "{machine} needs a login: run {command}. Click to Copy.", { machine: m, command: login })
             : m
-              ? `${m} · ${connected ? tr("welcome.connected", "connected") : (machine?.state ?? "asleep").replace(/_/g, " ")}`
+              ? `${m} · ${connected ? tr("welcome.connected", "connected") : stateLabel(machine?.state)}`
               : tr("settings.this_computer", "This computer"),
         ))
         .cursor_pointer().hover(s => s.bg(t.hover))
@@ -407,7 +419,7 @@ export default class Spaces extends View {
         .when(!collapsed, el => el.child(icon))
         .when(collapsed, el => el.child(div().relative().flex_none().child(icon).when(Boolean(m), el => el.child(badge))))
         .when(!collapsed, el => el.child(div().flex_1().truncate().child(m ?? tr("settings.this_computer", "This computer")))
-          .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
+          .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child(stateLabel(machine?.state))))
           .when(rebuilt, el => el.child(h_flex().flex_none().gap(3).items_center()
             .child(div().max_w(140).truncate().child(repair?.error || tr("spaces.rebuilt_state", "rebuilt ·")))
             .child(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted)

@@ -3786,7 +3786,7 @@ impl AppWindow {
                 self.switch_layout(Some(&to), window, cx);
                 if let Some(warning) = warning && warning.has_choices.unwrap_or(had_choices) {
                     tracing::warn!("cannot copy layout options from {name} to {to}: {}", warning.error);
-                    self.layout_notice("Layout options weren’t copied", "The duplicate starts with default options because settings.json could not be used.", window, cx);
+                    self.layout_notice(&tr("window.layout_options_not_copied_title", &[]), &tr("window.layout_options_not_copied_body", &[]), window, cx);
                 }
                 return;
             }
