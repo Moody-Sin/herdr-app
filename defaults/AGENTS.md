@@ -918,8 +918,9 @@ What's about the user, never a look:
 { "zoom": 1, "sounds": { "enabled": true } }
 ```
 
-- `locale`: the language of Herdr's own interface, `"en-US"` (default) or
-  `"zh-CN"`. Absent or unknown values show English. Settings > Look has the
+- `locale`: the language of Herdr's own interface, `"en-US"` or `"zh-CN"`.
+  Absent or unknown values follow the system language (Simplified Chinese on
+  `zh-CN`/`zh-SG`/`zh-Hans` systems, English otherwise). Settings > Look has the
   same choice. It changes built-in text only: command names, settings keys,
   terminal output, agent titles and your own mods' text stay as they are.
   Mods read it with `settings().locale` and translate with `translate(key, args)`.

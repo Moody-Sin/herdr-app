@@ -5022,7 +5022,7 @@ impl AppWindow {
                     .items_center()
                     .justify_center()
                     .text_color(c("dim"))
-                    .child("no agents yet. start claude, codex or pi in a terminal")
+                    .child(tr("window.no_agents_yet", &[]))
                     .into_any_element(),
             },
             Content::Context { pane, .. } => {

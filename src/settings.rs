@@ -559,7 +559,7 @@ impl Default for Sounds {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            locale: crate::i18n::DEFAULT_LOCALE.into(),
+            locale: crate::i18n::default_locale().into(),
             font_family: DEFAULT_FONT.into(),
             font_size: 14.0,
             font_weight: 500,
@@ -603,7 +603,7 @@ impl Settings {
             None => (DEFAULT_LIGHT.to_owned(), DEFAULT_DARK.to_owned()),
         };
         Settings {
-            locale: person.locale.as_deref().filter(|locale| crate::i18n::is_supported(locale)).unwrap_or(crate::i18n::DEFAULT_LOCALE).into(),
+            locale: person.locale.as_deref().filter(|locale| crate::i18n::is_supported(locale)).unwrap_or_else(|| crate::i18n::default_locale()).into(),
             // The layout's own, else the person's, else Herdr's.
             font_family: look.font.clone().or(person.font.clone()).unwrap_or(d.font_family),
             font_size: look.font_size.or(person.font_size).unwrap_or(d.font_size),
@@ -998,14 +998,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn locale_defaults_to_english_and_accepts_simplified_chinese() {
+    fn locale_defaults_to_system_and_respects_explicit_choice() {
         let default: Person = serde_json::from_str("{}").unwrap();
         assert_eq!(default.locale, None);
-        assert_eq!(Settings::compose(&default, &crate::layout::Look::default(), true).locale, "en-US");
-        let person: Person = serde_json::from_str(r#"{"locale":"zh-CN"}"#).unwrap();
-        assert_eq!(Settings::compose(&person, &crate::layout::Look::default(), true).locale, "zh-CN");
+        assert_eq!(Settings::compose(&default, &crate::layout::Look::default(), true).locale, crate::i18n::default_locale());
+        let english: Person = serde_json::from_str(r#"{"locale":"en-US"}"#).unwrap();
+        assert_eq!(Settings::compose(&english, &crate::layout::Look::default(), true).locale, "en-US");
+        let chinese: Person = serde_json::from_str(r#"{"locale":"zh-CN"}"#).unwrap();
+        assert_eq!(Settings::compose(&chinese, &crate::layout::Look::default(), true).locale, "zh-CN");
         let invalid: Person = serde_json::from_str(r#"{"locale":"fr-FR"}"#).unwrap();
-        assert_eq!(Settings::compose(&invalid, &crate::layout::Look::default(), true).locale, "en-US");
+        assert_eq!(Settings::compose(&invalid, &crate::layout::Look::default(), true).locale, crate::i18n::default_locale());
     }
 
     #[test]

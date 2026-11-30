@@ -35,6 +35,80 @@ pub fn is_supported(locale: &str) -> bool {
     SUPPORTED_LOCALES.contains(&locale)
 }
 
+/// Maps an OS/POSIX locale tag (e.g. `zh-CN`, `zh_CN.UTF-8`, `zh-Hans`) to a supported locale.
+pub fn resolve_tag(tag: &str) -> &'static str {
+    let normalized = tag
+        .split(['.', '@'])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase()
+        .replace('_', "-");
+    if normalized.is_empty() {
+        return DEFAULT_LOCALE;
+    }
+    if normalized == "zh"
+        || normalized.starts_with("zh-cn")
+        || normalized.starts_with("zh-sg")
+        || normalized.starts_with("zh-hans")
+    {
+        return "zh-CN";
+    }
+    DEFAULT_LOCALE
+}
+
+#[cfg(windows)]
+fn os_locale_tag() -> Option<String> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetUserDefaultLocaleName(lp_locale_name: *mut u16, cch_locale_name: i32) -> i32;
+    }
+    let mut buf = [0u16; 85];
+    // SAFETY: `buf` is a stack buffer of 85 UTF-16 code units, matching LOCALE_NAME_MAX_LENGTH.
+    let len = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
+    if len > 1 {
+        Some(String::from_utf16_lossy(&buf[..(len as usize - 1)]))
+    } else {
+        None
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn os_locale_tag() -> Option<String> {
+    let output = std::process::Command::new("defaults")
+        .args(["read", "-g", "AppleLanguages"])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines()
+        .map(str::trim)
+        .find_map(|line| line.strip_prefix('"').and_then(|s| s.split('"').next()).map(str::to_owned))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn os_locale_tag() -> Option<String> {
+    None
+}
+
+/// Returns the default locale for this machine, preferring Simplified Chinese on zh-CN systems.
+pub fn default_locale() -> &'static str {
+    if cfg!(test) {
+        return DEFAULT_LOCALE;
+    }
+    static DETECTED: OnceLock<&'static str> = OnceLock::new();
+    DETECTED.get_or_init(|| {
+        for var in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+            if let Ok(value) = std::env::var(var) {
+                let tag = value.trim();
+                if !tag.is_empty() && tag != "C" && tag != "POSIX" {
+                    return resolve_tag(tag);
+                }
+            }
+        }
+        os_locale_tag().map_or(DEFAULT_LOCALE, |tag| resolve_tag(&tag))
+    })
+}
+
 pub fn lookup(locale: &str, key: &str, args: &BTreeMap<String, String>) -> Lookup {
     let selected = locale_data(locale).get(key).and_then(Value::as_str);
     let english = locale_data(DEFAULT_LOCALE).get(key).and_then(Value::as_str);
@@ -85,5 +159,17 @@ mod tests {
     #[test]
     fn invalid_locales_use_english() {
         assert_eq!(text("fr-FR", "app.settings", &BTreeMap::new()), "Settings");
+    }
+
+    #[test]
+    fn resolves_os_locale_tags_to_supported_locales() {
+        assert_eq!(resolve_tag("zh-CN"), "zh-CN");
+        assert_eq!(resolve_tag("zh_CN.UTF-8"), "zh-CN");
+        assert_eq!(resolve_tag("zh-Hans-CN"), "zh-CN");
+        assert_eq!(resolve_tag("zh-SG"), "zh-CN");
+        assert_eq!(resolve_tag("zh-TW"), "en-US");
+        assert_eq!(resolve_tag("en-US"), "en-US");
+        assert_eq!(resolve_tag("fr-FR"), "en-US");
+        assert_eq!(resolve_tag(""), "en-US");
     }
 }

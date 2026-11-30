@@ -171,9 +171,10 @@ those files or the generated guide. The app rewrites them on start.
   returns the layout as written with saved clicks. Option sets affect
   the window only.
 - Home defaults to `~/.config/herdr-app`; `HERDR_APP_HOME` selects another.
-- `locale` in settings.json (`"en-US"` default, or `"zh-CN"`) picks the built-in
-  interface language; Settings > Look has the same choice. Absent or unknown
-  values show English. It affects built-in text only, so do not translate
+- `locale` in settings.json (`"en-US"` or `"zh-CN"`; absent or unknown values
+  follow the system language, using Simplified Chinese on `zh-CN` systems and
+  English otherwise) picks the built-in interface language; Settings > Look has
+  the same choice. It affects built-in text only, so do not translate
   command names, keys, file names or the person's own mod text. Mods read
   `settings().locale` and render built-in strings with `translate(key, args)`;
   it returns the key itself when there is no entry, so a mod keeps working
