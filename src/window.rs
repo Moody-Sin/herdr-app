@@ -715,21 +715,17 @@ impl AppWindow {
         settings::install_themes();
         crate::programs::install_icons();
         install_layouts();
-        w.reload_config(window, cx);
-        let name = mods::shared("layout").and_then(|v| v.as_str().map(str::to_owned)).filter(|n| layout_path(n).exists());
-        // A layout whose mods are gone (Zen, T4, ADE after the update took
-        // theirs) starts on Herdr's instead of a wall of "did not load".
-        let gone = name.as_deref().map(missing_mods).unwrap_or_default();
-        w.load_layout(if gone.is_empty() { name.as_deref().unwrap_or("main") } else { "main" });
+        let missing = w.load_initial_layout(window, cx);
         #[cfg(target_os = "macos")]
         crate::macos::refresh_menus(cx);
-        w.apply_look(window, cx);
+        w.publish(cx);
+        w.publish_layout_options();
         w.show_layout_notes(window, cx);
-        if let (Some(n), false) = (&name, gone.is_empty()) {
+        if let Some((n, gone)) = missing {
             let missing = gone.join(", ");
             let note = json!({
-                "title": tr("window.layout_missing_mods_title", &[("name", n)]),
-                "body": tr("window.layout_missing_mods_body", &[("missing", &missing), ("name", n)]),
+                "title": tr("window.layout_missing_mods_title", &[("name", &n)]),
+                "body": tr("window.layout_missing_mods_body", &[("missing", &missing), ("name", &n)]),
                 "level": "info",
                 "timeout": 12000
             });
@@ -1090,9 +1086,10 @@ impl AppWindow {
         }
     }
 
-    fn reload_config(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn read_config(&mut self, cx: &mut Context<Self>) -> (bool, bool) {
         let s_time = mtime(&settings::path());
-        if s_time.is_none() || s_time != self.watched.settings {
+        let settings_changed = s_time.is_none() || s_time != self.watched.settings;
+        if settings_changed {
             let loaded = settings::load_person();
             crate::telemetry::set_setting(settings::telemetry_setting(&loaded));
             match loaded {
@@ -1104,18 +1101,10 @@ impl AppWindow {
                 Err(e) => self.report("settings", &e),
             }
             self.watched.settings = s_time;
-            let changed = self.refresh_option_projection();
-            self.apply_look(window, cx);
-            if changed {
-                self.reset_divider_interaction();
-                self.sync(window, cx);
-            } else if self.publish_layout_options() {
-                self.refresh_snapshot_mods(cx);
-            }
         }
         let k_time = mtime(&crate::keys::path());
         if k_time.is_none() || k_time != self.watched.keys {
-            match crate::keys::load() {
+            match crate::keys::load(cx) {
                 Ok(bindings) => {
                     crate::keys::install(bindings, cx);
                     let _ = std::fs::remove_file(file("keys.error"));
@@ -1130,7 +1119,8 @@ impl AppWindow {
             self.watched.keys = mtime(&crate::keys::path());
         }
         let p_time = mtime(&crate::programs::path());
-        if p_time != self.watched.programs {
+        let programs_changed = p_time != self.watched.programs;
+        if programs_changed {
             match crate::programs::load() {
                 Ok(()) => {
                     let _ = std::fs::remove_file(file("programs.error"));
@@ -1138,8 +1128,37 @@ impl AppWindow {
                 Err(e) => self.report("programs", &e),
             }
             self.watched.programs = p_time;
+        }
+        (settings_changed, programs_changed)
+    }
+
+    fn reload_config(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (settings_changed, programs_changed) = self.read_config(cx);
+        if settings_changed {
+            let changed = self.refresh_option_projection();
+            self.apply_look(window, cx);
+            if changed {
+                self.reset_divider_interaction();
+                self.sync(window, cx);
+            } else if self.publish_layout_options() {
+                self.refresh_snapshot_mods(cx);
+            }
+        }
+        if programs_changed {
             self.publish(cx);
         }
+    }
+
+    fn load_initial_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<(String, Vec<String>)> {
+        let name = mods::shared("layout").and_then(|v| v.as_str().map(str::to_owned)).filter(|n| layout_path(n).exists());
+        // A layout whose mods are gone starts on Herdr's instead of a wall of errors.
+        let gone = name.as_deref().map(missing_mods).unwrap_or_default();
+        self.load_layout(if gone.is_empty() { name.as_deref().unwrap_or("main") } else { "main" });
+        // Prepare the look without mounting mods. The first sync uses these
+        // options and the saved clicks on the selected layout.
+        self.read_config(cx);
+        self.apply_look(window, cx);
+        name.filter(|_| !gone.is_empty()).map(|name| (name, gone))
     }
 
     fn reset_divider_interaction(&mut self) {
@@ -5332,7 +5351,7 @@ impl AppWindow {
                 .when(!fit_toast, |d| d.flex())
                 .occlude()
                 // The dialog may sit between a card and the stack's scroll area.
-                .when(o.kind == OverlayKind::Toast, |d| d.on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, window, cx| {
+                .when(o.kind == OverlayKind::Toast, |d| d.on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
                     let delta = event.delta.pixel_delta(window.line_height());
                     let dy = if delta.y.is_zero() { delta.x } else { delta.y };
                     let scroll = &this.toast_scroll;
@@ -5413,7 +5432,7 @@ impl AppWindow {
                 .when(!toasts.is_empty(), |layer| layer.child(
                     div().id(TOAST_STACK_ID).p(shadow).m(-shadow)
                         .min_h_0().overflow_y_scroll().track_scroll(&self.toast_scroll)
-                        .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+                        .on_scroll(|_, _, cx| cx.stop_propagation())
                         .flex().flex_col().items_end().gap(gap)
                         .children(toasts.into_iter().rev()),
                 ))
@@ -5473,11 +5492,6 @@ impl OverlaySlot {
             None => draw(window),
         });
     }
-}
-
-impl IntoElement for OverlaySlot {
-    type Element = Self;
-    fn into_element(self) -> Self { self }
 }
 
 impl Element for OverlaySlot {
@@ -6743,11 +6757,11 @@ mod tests {
         let mut layout: crate::layout::Node = serde_json::from_str(include_str!("../defaults/layouts/main.json")).unwrap();
         let context = cx.add_empty_window();
         for (macos, titlebar, width, zoom, expected) in [
-            (true, crate::layout::Titlebar::Layout, 44.0, 1.0, 42.0),
-            (true, crate::layout::Titlebar::Layout, 90.0, 0.75, 42.0),
+            (true, crate::layout::Titlebar::Layout, 44.0, 1.0, 46.0),
+            (true, crate::layout::Titlebar::Layout, 90.0, 0.75, 46.0),
             (true, crate::layout::Titlebar::Layout, 60.0, 1.5, 0.0),
-            (true, crate::layout::Titlebar::Layout, 60.0, 1.0, 42.0),
-            (true, crate::layout::Titlebar::Layout, 76.0, 1.0, 42.0),
+            (true, crate::layout::Titlebar::Layout, 60.0, 1.0, 46.0),
+            (true, crate::layout::Titlebar::Layout, 76.0, 1.0, 46.0),
             (true, crate::layout::Titlebar::Layout, 268.0, 1.0, 0.0),
             (false, crate::layout::Titlebar::Layout, 44.0, 1.0, 0.0),
             (true, crate::layout::Titlebar::System, 44.0, 1.0, 0.0),
@@ -6870,6 +6884,85 @@ mod tests {
         let (view, cx) = cx.add_window_view(|window, cx| super::AppWindow::with_file_events(crate::hc::offline(), requests, Some(crate::files::FileEvents::for_test(home.clone())), window, cx));
         assert_eq!(view.update(cx, |this, _| this.layout_name.clone()), "test");
         (view, cx)
+    }
+
+    #[test]
+    fn initial_options_preserve_saved_clicks() {
+        in_own_process("saved_clicks_with_options");
+    }
+
+    #[gpui::test]
+    fn saved_clicks_with_options(cx: &mut gpui::TestAppContext) {
+        use serde_json::json;
+        if !running_alone("saved_clicks_with_options") { return; }
+        let authored = json!({
+            "id":"root", "type":"row",
+            "children":[{"id":"sidebar","type":"row","size":{"px":268},"children":[]}],
+            "options":{"compact":{"kind":"switch","label":"Compact","default":false,
+                "set":{"on":{"root":{"padding":6}}}}}
+        });
+        let (view, cx) = open_window(cx, "unused", "export default () => null;", json!({"id":"test","type":"row","children":[]}));
+        std::fs::write(super::layout_path("main"), authored.to_string()).unwrap();
+        let path = super::state_path("main");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(crate::settings::path(), r#"{"layouts":{"main":{"compact":true}}}"#).unwrap();
+        let mut old = authored.clone();
+        old.as_object_mut().unwrap().remove("options");
+        for saved in [old, authored.clone()] {
+            std::fs::write(&path, json!({"file":saved,"nodes":{"sidebar":{"size":{"px":44}}}}).to_string()).unwrap();
+            view.update_in(cx, |this, window, cx| {
+                let fallback: super::Node = serde_json::from_value(authored.clone()).unwrap();
+                this.layout_name = "main".into();
+                this.file_chrome = fallback.clone();
+                this.chrome = fallback;
+                this.option_projection = None;
+                this.written_state.clear();
+                this.watched.settings = None;
+                crate::mods::set_shared("layout".into(), json!("main"));
+                assert!(this.load_initial_layout(window, cx).is_none());
+                assert_eq!(this.shown_chrome().find("sidebar").unwrap().size, Some(super::Span::Px { px: 44.0 }));
+                assert!(this.shown_chrome().padding.is_some());
+                assert!(super::read_state("main").nodes.contains_key("sidebar"));
+            });
+        }
+    }
+
+    #[test]
+    fn initial_mods_see_saved_options_and_snapshot() {
+        in_own_process("startup_mod_inputs");
+    }
+
+    #[gpui::test]
+    fn startup_mod_inputs(cx: &mut gpui::TestAppContext) {
+        use serde_json::json;
+        if !running_alone("startup_mod_inputs") { return; }
+        std::fs::create_dir_all(crate::mods::app_dir()).unwrap();
+        std::fs::write(crate::settings::path(), r#"{"layouts":{"test":{"compact":true}}}"#).unwrap();
+        std::fs::write(crate::keys::path(), r#"{"global":{"ctrl-shift-f8":"app.settings"}}"#).unwrap();
+        let layout = json!({
+            "id": "root", "type": "block", "content": {"mod": "init-probe"},
+            "options": {"compact": {"kind": "switch", "label": "Compact", "default": false,
+                "set": {"on": {"root": {"padding": 6}}}}}
+        });
+        let probe = r#"
+import { View } from "gpui-kit";
+import { keys, layoutOptions, machines, setShared } from "herdr";
+export default class Probe extends View {
+  init() {
+    setShared("init.inputs", {
+      compact: layoutOptions().compact,
+      shortcut: keys().find(binding => binding.keys === "ctrl-shift-f8")?.action,
+      local: machines().some(machine => machine.name === null),
+    });
+  }
+  render() { return null; }
+}
+"#;
+        let (_, cx) = open_window(cx, "init-probe", probe, layout);
+        cx.run_until_parked();
+        assert_eq!(crate::mods::shared("init.inputs"), Some(json!({
+            "compact": true, "shortcut": "app.settings", "local": true
+        })));
     }
 
     #[test]
@@ -8982,25 +9075,31 @@ export default class Probe extends View {
                 window.painted_quads()
             })
         };
-        let covers = |cx: &mut gpui::VisualTestContext, color| {
-            let mut masks = painted(cx).iter()
-                .filter(|quad| quad.border_color == super::c(color))
-                .map(|quad| quad.content_mask.bounds)
-                .collect::<Vec<_>>();
+        let corner_masks = |quads: &[gpui::Quad], color, rounded| {
+            let mut groups: Vec<(gpui::Bounds<gpui::ScaledPixels>, gpui::Bounds<gpui::ScaledPixels>)> = Vec::new();
+            for quad in quads {
+                if quad.border_color != color || (rounded && quad.corner_radii == Default::default()) {
+                    continue;
+                }
+                if let Some((_, mask)) = groups.iter_mut().find(|(bounds, _)| *bounds == quad.bounds) {
+                    *mask = mask.union(&quad.content_mask.bounds);
+                } else {
+                    groups.push((quad.bounds, quad.content_mask.bounds));
+                }
+            }
+            let mut masks = groups.into_iter().map(|(_, mask)| mask).collect::<Vec<_>>();
             masks.sort_by(|a, b| {
                 a.origin.y.0.total_cmp(&b.origin.y.0)
                     .then_with(|| a.origin.x.0.total_cmp(&b.origin.x.0))
             });
             masks
         };
+        let covers = |cx: &mut gpui::VisualTestContext, color| corner_masks(&painted(cx), super::c(color), false);
         let corners_with_border_arcs = |cx: &mut gpui::VisualTestContext| {
             let quads = painted(cx);
-            quads.iter().filter(|cover| {
-                cover.border_color == super::c(desk) && quads.iter().any(|line| {
-                    line.border_color == super::c(border)
-                        && line.corner_radii != Default::default()
-                        && cover.content_mask.bounds.intersect(&line.content_mask.bounds) == line.content_mask.bounds
-                })
+            let arcs = corner_masks(&quads, super::c(border), true);
+            corner_masks(&quads, super::c(desk), false).iter().filter(|cover| {
+                arcs.iter().any(|line| cover.intersect(line) == *line)
             }).count()
         };
         assert!(covers(cx, desk).is_empty(), "no tab");
@@ -9249,7 +9348,7 @@ export default class Fixture extends View {
         });
         cx.run_until_parked();
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position,
             delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.0), gpui::px(-120.0))),
             ..Default::default()
@@ -9492,7 +9591,7 @@ export default class Probe extends View { render() { return div().child("probe")
             assert_eq!(mounted.len(), 3, "block, float and popup: {mounted:?}");
         });
         for (section, kind, value) in [("mod:zz-probe.off", "mod", name), ("layout:my.copy", "layout", "my.copy")] {
-            let bindings = crate::keys::parse(&json!({ (section): { "f6": "app.help" }, "global": { "f7": "app.help" } }).to_string()).unwrap();
+            let bindings = cx.read(|app| crate::keys::parse(&json!({ (section): { "f6": "app.help" }, "global": { "f7": "app.help" } }).to_string(), app)).unwrap();
             assert_eq!(bindings.len(), 2);
             let predicate = gpui::KeyBindingContextPredicate::Equal(kind.into(), value.into());
             assert!(bindings.iter().any(|binding| binding.predicate().as_deref() == Some(&predicate)));
