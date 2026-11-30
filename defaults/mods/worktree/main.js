@@ -109,7 +109,7 @@ async function submodules(top, on) {
   const unpushed = [];
   for (const m of mods) {
     const local = await git(gitDir.out, ["--git-dir", m.dir, "rev-list", "-n1", "--all", "--not", "--remotes", ...(m.pinned ? [m.pinned] : [])], on);
-    if (!local.ok) throw new Error(local.err || `Couldn't check submodule ${m.name}.`);
+    if (!local.ok) throw new Error(local.err || tr("worktree.submodule_check_failed", "Couldn't check submodule {name}.", { name: m.name }));
     if (local.out) unpushed.push(m.name);
   }
   return { mods, unpushed };

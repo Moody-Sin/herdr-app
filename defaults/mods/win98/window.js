@@ -11,7 +11,7 @@ export function paneTitle(p) {
   if (!p) return "";
   if (p.mod) return p.title || p.mod;
   const prog = p.program;
-  if (!prog || prog.shell) return `DOS Prompt - ${dosPath(p.cwd, home())}`;
+  if (!prog || prog.shell) return `${tr("win98.dos_prompt", "DOS Prompt")} - ${dosPath(p.cwd, home())}`;
   const t = (p.title ?? "").trim();
   return t && t !== prog.name ? `${prog.name} - ${t}` : `${prog.name} - ${dosPath(p.cwd, home())}`;
 }

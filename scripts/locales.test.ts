@@ -39,7 +39,8 @@ const dynamic = (key: string) =>
   key.startsWith("palette.") ||
   key.startsWith("group.") ||
   key.startsWith("help.action.") ||
-  key.startsWith("help.section.");
+  key.startsWith("help.section.") ||
+  key.startsWith("layout.option.");
 
 test("every other built-in key is named by the app", () => {
   const unused = Object.keys(en).filter((key) => key !== "english.only" && !dynamic(key) && !sources.includes(`"${key}"`));

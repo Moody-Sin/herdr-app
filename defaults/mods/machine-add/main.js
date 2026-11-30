@@ -134,7 +134,7 @@ export default class MachineAdd extends View {
       try {
         why = r.code === 0 ? null : (JSON.parse(r.stdout || r.stderr).error ?? { message: (r.stderr || r.stdout).trim() });
       } catch {
-        why = { message: (r.stderr || r.stdout || "it didn't answer").trim() };
+        why = { message: (r.stderr || r.stdout || tr("machine.no_answer", "it didn't answer")).trim() };
       }
       if (!why) {
         delete this.state[target];
@@ -145,8 +145,8 @@ export default class MachineAdd extends View {
       } else if (["hc_missing", "incompatible", "login_needed", "auth_failed", "host_key"].includes(why.kind) || /password|passphrase|host key|permission denied|login/i.test(why.message ?? "")) {
         const quoted = shellArg(target);
         this.pending.add(target);
-        this.state[target] = `Couldn't add ${target} here: it needs you to answer something (a password, a new host key, or installing herdr-core there). Run \`hc machine add ${quoted}\` in a terminal. \`hc machine --help\` shows the options.`;
-      } else this.state[target] = why.message || "it didn't work";
+        this.state[target] = tr("machine.needs_terminal", "Couldn't add {target} here: it needs you to answer something (a password, a new host key, or installing herdr-core there). Run `hc machine add {quoted}` in a terminal. `hc machine --help` shows the options.", { target, quoted });
+      } else this.state[target] = why.message || tr("machine.failed", "it didn't work");
       await this.refresh();
       cx.notify();
     });

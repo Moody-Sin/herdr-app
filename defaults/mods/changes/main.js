@@ -250,7 +250,7 @@ export default class Changes extends View {
       const all = r.stdout.replace(/\n$/, "").split("\n"), first = all.findIndex((l) => l.startsWith("@@"));
       lines = first < 0 ? [file.binary ? tr("changes.binary", "Binary file changed") : tr("changes.no_diff", "No text diff available")] : all.slice(first);
     }
-    if (this.current(context) && this.open === path) this.setLines(lines.slice(0, 1500).map(line => line.length > 4000 ? line.slice(0, 4000) + "… (line truncated)" : line));
+    if (this.current(context) && this.open === path) this.setLines(lines.slice(0, 1500).map(line => line.length > 4000 ? line.slice(0, 4000) + tr("changes.line_truncated", "… (line truncated)") : line));
   }
 
   setLines(lines) {
@@ -282,7 +282,7 @@ export default class Changes extends View {
           if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim());
         }
         if (this.current(context)) { this.message = ""; this.input.set_value(""); }
-      } catch (e) { if (this.current(context)) this.note = `Commit failed: ${e}`; }
+      } catch (e) { if (this.current(context)) this.note = tr("changes.commit_failed", "Commit failed: {error}", { error: e }); }
       finally { this.busy = false; this.refresh(cx, true); cx.notify(); }
     });
     cx.notify();

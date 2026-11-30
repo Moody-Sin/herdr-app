@@ -5,6 +5,10 @@ import { v_flex, h_flex, Scrollbar, InputState, Input, Popup } from "gpui-base";
 import { hc, run, theme, themes, fonts, updates, telemetry, settings, translate, layout, layoutOptions, unavailableLayoutOptions, layouts, shared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, notify, window } from "herdr";
 
 const I = (name) => `frame/settings/${name}.svg`;
+const tr = (key, fallback) => {
+  const text = translate(key);
+  return text === key ? fallback : text;
+};
 
 const sections = () => [
   { id: "look", title: translate("settings.look"), icon: "palette" },
@@ -331,7 +335,7 @@ export default class Settings extends View {
     return this.pickerTile(t, selected)
       .id(`st-l-${name}`)
       .role("button")
-      .accessibility_label(selected ? `${title}, in use` : title)
+      .accessibility_label(selected ? `${title}, ${translate("settings.in_use")}` : title)
       .tooltip(title)
       .on_click((_e, cx) => {
         run("layout.switch", { name });
@@ -405,16 +409,20 @@ export default class Settings extends View {
         const availability = Object.hasOwn(unavailable, key) ? unavailable[key] : null;
         const blocked = availability?.blocked ?? {};
         const missing = [...new Set(Object.values(blocked).flat())].join(", ");
-        const description = [option.description, missing && translate("settings.requires_mod", { mods: missing })].filter(Boolean).join(" ");
+        const label = tr(`layout.option.${name}.${key}.label`, option.label);
+        const optionDescription = option.description ? tr(`layout.option.${name}.${key}.description`, option.description) : "";
+        const description = [optionDescription, missing && translate("settings.requires_mod", { mods: missing })].filter(Boolean).join(" ");
         const isSwitch = option.kind === "switch";
         const choose = (value, cx) => change(key, () => isSwitch ? value === "on" : value, cx);
         if (isSwitch && !availability) {
           const control = this.toggle(t, id, value, (_e, cx) => change(key, (saved) => !(typeof saved === "boolean" ? saved : option.default), cx));
-          return this.row(t, option.label, description, control);
+          return this.row(t, label, description, control);
         }
-        const choices = isSwitch ? [{ value: "off", label: translate("settings.off") }, { value: "on", label: translate("settings.on") }] : option.choices;
+        const choices = isSwitch
+          ? [{ value: "off", label: translate("settings.off") }, { value: "on", label: translate("settings.on") }]
+          : option.choices.map((c) => ({ ...c, label: tr(`layout.option.${name}.${key}.choice.${c.value}`, c.label) }));
         const control = this.layoutOptionPicker(t, id, choices, availability ? availability.active : value, choose, blocked);
-        return this.row(t, option.label, description, control);
+        return this.row(t, label, description, control);
       })));
   }
 
