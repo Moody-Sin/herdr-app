@@ -9,7 +9,7 @@ export function versionHeader(t, note) {
     ? (settings().locale === "zh-CN" ? `${Number(month)}月${Number(day)}日` : `${months[Number(month) - 1]} ${Number(day)}`)
     : note.date;
   return h_flex().gap(10).items_center()
-    .child(div().text_size(13).font_medium().text_color(t.muted).child(note.version))
+    .child(div().text_size(15).font_semibold().text_color(t.foreground).child(`Herdr ${note.version}`))
     .child(div().text_size(12).text_color(t.dim).child(date));
 }
 

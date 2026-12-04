@@ -49,9 +49,11 @@ const ago = (s) => {
 // Every checkout of a repo (`git worktree list`), the main one first, then
 // the most recently committed: { path, branch, main, at }.
 async function checkouts(repo, on) {
-  const list = await git(repo.main, ["worktree", "list", "--porcelain"], on);
-  if (!list.ok) return [];
-  const refs = await git(repo.main, ["for-each-ref", "--format=%(refname:short)%09%(committerdate:unix)", "refs/heads"], on);
+  const [list, refs] = await Promise.all([
+    git(repo.main, ["worktree", "list", "--porcelain"], on),
+    git(repo.main, ["for-each-ref", "--format=%(refname:short)%09%(committerdate:unix)", "refs/heads"], on),
+  ]);
+  if (!list.ok) throw new Error(list.err || "git worktree list failed.");
   const when = new Map(refs.out.split("\n").map((l) => l.split("\t")).map(([b, at]) => [b, Number(at) || 0]));
   const out = [];
   for (const block of list.out.split(/\n\n+/)) {
@@ -118,9 +120,15 @@ async function submodules(top, on) {
 // The repo a folder belongs to: its main checkout and name, and whether
 // the folder is itself a linked worktree. null outside git.
 async function repoOf(folder, on) {
-  const top = await git(folder, ["rev-parse", "--show-toplevel"], on);
-  const common = await git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"], on);
-  if (!top.ok || !common.ok) return null;
+  const [top, common] = await Promise.all([
+    git(folder, ["rev-parse", "--show-toplevel"], on),
+    git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"], on),
+  ]);
+  if (!top.ok) {
+    if (/^fatal: not a git repository\b/i.test(top.err)) return null;
+    throw new Error(top.err || "git rev-parse --show-toplevel failed.");
+  }
+  if (!common.ok) throw new Error(common.err || "git rev-parse --git-common-dir failed.");
   const main = common.out.endsWith("/.git") ? common.out.slice(0, -5) : common.out;
   // A bare repo hidden beside its worktrees (<project>/.bare) is named after its project.
   const parts = main.split("/"), name = parts.at(-1) === ".bare" ? parts.at(-2) : parts.at(-1);
@@ -327,7 +335,8 @@ export default class Worktree extends View {
       .text_size(13)
       .child(h_flex().child(div().flex_1().font_semibold().text_color(t.foreground).child(r ? tr("worktree.open_title_of", "Open worktree of {name}", { name: r.name }) : tr("worktree.open_title", "Open worktree"))).child(div().text_size(11).text_color(t.dim).child(r ? count : "")))
       .when(r === undefined || (r && this.list === undefined), (el) => el.child(div().text_color(t.muted).child("\u2026")))
-      .when(r === null, (el) => el.child(div().text_color(t.muted).child(tr("worktree.not_repo", "{folder} is not in a git repository.", { folder: this.folder ? tilde(this.folder, this.userHome ?? "") : tr("worktree.this_folder", "This folder") }))))
+      .when(r === null && !this.error, (el) => el.child(div().text_color(t.muted).child(tr("worktree.not_repo", "{folder} is not in a git repository.", { folder: this.folder ? tilde(this.folder, this.userHome ?? "") : tr("worktree.this_folder", "This folder") }))))
+      .when(Boolean(this.error), (el) => el.child(div().text_color(t.blocked).child(this.error)))
       .when(Boolean(r && this.list), (el) =>
         el
           .child(Input.new(this.input).h(32).px(10).items_center().rounded(6).border(1).border_color(this.inputFocused ? t.accent : t.input).bg(t.background).text_color(t.foreground))
@@ -382,7 +391,7 @@ export default class Worktree extends View {
       .bg(t.popover)
       .text_size(13)
       .child(div().font_semibold().text_color(t.foreground).child(title))
-      .child(div().text_color(t.muted).child(detail))
+      .when(r !== null || !this.error, (el) => el.child(div().text_color(t.muted).child(detail)))
       .when(remove && this.dirty, (el) => el.child(div().text_color(t.blocked).child(tr("worktree.dirty", "It has uncommitted changes: they will be lost."))))
       .when(remove && this.unpushed.length > 0, (el) => el.child(div().text_color(t.blocked).child(tr("worktree.unpushed", "Submodule {name} has commits that aren't pushed anywhere: they will be lost.", { name: this.unpushed.join(", ") }))))
       .when(!remove && !blocked, (el) =>

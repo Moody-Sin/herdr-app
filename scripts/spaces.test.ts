@@ -102,7 +102,7 @@ test("git grouping reads refs for normal, detached, unborn and bare worktrees", 
     const project = join(root, "project"), hidden = join(project, ".bare"), projectTree = join(project, "topic");
     git(root, "clone", "--bare", repo, hidden);
     git(hidden, "worktree", "add", "-b", "project-topic", projectTree);
-    expect(await check(projectTree)).toMatchObject({ name: "project", branch: "project-topic", linked: true, repo: JSON.stringify([null, hidden]) });
+    expect(await check(projectTree)).toMatchObject({ name: "project", branch: "project-topic", linked: true, repo: JSON.stringify([null, gitPath(hidden)]) });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

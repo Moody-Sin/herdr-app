@@ -995,7 +995,7 @@ export default class Settings extends View {
           .when(connected, (el) => el.child(statusDot))
       : statusDot;
     const rows = [
-      this.row(t, translate("settings.this_computer"), `${translate("settings.connected")} · ${version ? `hc ${version}` : translate("settings.hc_version_unknown")}`, localControl).id("st-local-machine"),
+      this.row(t, translate("settings.this_computer"), localAbout, localControl).id("st-local-machine"),
       ...(hasWsl && this.wslListError ? [this.row(t, translate("settings.wsl"), this.wslListError, div())] : []),
       ...(this.machineList ?? []).map((m) => this.machineRow(t, m, version)),
     ];
