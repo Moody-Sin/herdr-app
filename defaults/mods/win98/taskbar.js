@@ -39,12 +39,19 @@ function lead(all, tab) {
   return mine.find((p) => p.focused) ?? mine.find((p) => p.program?.agent) ?? mine[0];
 }
 
+const AM_PM = {
+  "en-US": ["AM", "PM"],
+  "zh-CN": ["上午", "下午"],
+};
+
 function clock(d) {
   let h = d.getHours();
   const m = String(d.getMinutes()).padStart(2, "0");
   const pm = h >= 12;
   h = h % 12 || 12;
-  return `${h}:${m} ${pm ? "PM" : "AM"}`;
+  const locale = settings()?.locale ?? "en-US";
+  const meridiem = (AM_PM[locale] ?? AM_PM["en-US"])[pm ? 1 : 0];
+  return `${h}:${m} ${meridiem}`;
 }
 
 // The mod engine has no Intl: Date's locale formats ignore the language.

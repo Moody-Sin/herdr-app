@@ -756,7 +756,7 @@ export default class Settings extends View {
           .split(/\r?\n/)
           .map((s) => s.replace(/\0/g, "").trim())
           .filter((s, i, all) => s && !["docker-desktop", "docker-desktop-data"].includes(s.toLowerCase()) && all.findIndex((d) => d.toLowerCase() === s.toLowerCase()) === i);
-      } catch (e) { this.wslListError = `Couldn't list WSL distros: ${String(e)}`; }
+      } catch (e) { this.wslListError = translate("settings.wsl_list_error", { error: String(e) }); }
     }
     try {
       const r = await hc(["machine", "ls", "--json"]);
@@ -933,7 +933,7 @@ export default class Settings extends View {
     const now = this.person.wsl ?? null;
     const distros = [...this.wslDistros];
     if (now && !distros.includes(now)) distros.unshift(now);
-    const choices = [[null, "Windows"], ...distros.map((d) => [d, `${d} (WSL)`])];
+    const choices = [[null, translate("settings.windows")], ...distros.map((d) => [d, `${d} (${translate("settings.wsl")})`])];
     return v_flex()
       .id("st-wsl-list")
       .min_w(140)

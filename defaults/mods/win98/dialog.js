@@ -48,6 +48,10 @@ const MONTHS = {
   "en-US": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   "zh-CN": ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
 };
+const AM_PM = {
+  "en-US": ["AM", "PM"],
+  "zh-CN": ["上午", "下午"],
+};
 
 function lines(text) {
   return String(text ?? "")
@@ -697,7 +701,7 @@ export default class Dialog {
     const h12 = d.getHours() % 12 || 12;
     const m = String(d.getMinutes()).padStart(2, "0");
     const month = (MONTHS[locale()] ?? MONTHS["en-US"])[mo];
-    const time = `${h12}:${m} ${d.getHours() >= 12 ? "PM" : "AM"}`;
+    const time = `${h12}:${m} ${(AM_PM[locale()] ?? AM_PM["en-US"])[d.getHours() >= 12 ? 1 : 0]}`;
     const offset = -d.getTimezoneOffset();
     const offsetHours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
     const offsetMinutes = String(Math.abs(offset) % 60).padStart(2, "0");

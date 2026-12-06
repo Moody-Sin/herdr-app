@@ -172,4 +172,30 @@ mod tests {
         assert_eq!(resolve_tag("fr-FR"), "en-US");
         assert_eq!(resolve_tag(""), "en-US");
     }
+
+    #[test]
+    fn the_shipped_languages_hold_the_same_keys_and_placeholders() {
+        let english: serde_json::Value = serde_json::from_str(EN_US).unwrap();
+        let chinese: serde_json::Value = serde_json::from_str(ZH_CN).unwrap();
+        let names = |text: &str| -> Vec<String> {
+            let mut found: Vec<String> = text
+                .match_indices('{')
+                .filter_map(|(at, _)| text[at..].find('}').map(|end| text[at + 1..at + end].trim().to_owned()))
+                .collect();
+            found.sort();
+            found
+        };
+        for (key, value) in english.as_object().unwrap() {
+            // "english.only" is deliberately English in every language.
+            if key == "english.only" {
+                continue;
+            }
+            let translated = chinese.get(key).and_then(|v| v.as_str());
+            let translated = translated.unwrap_or_else(|| panic!("{key} has no Chinese translation"));
+            assert_eq!(names(translated), names(value.as_str().unwrap()), "{key}");
+        }
+        for key in chinese.as_object().unwrap().keys() {
+            assert!(english.get(key).is_some(), "{key} is not an English key");
+        }
+    }
 }

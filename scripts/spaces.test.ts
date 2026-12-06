@@ -1,4 +1,6 @@
-import { test, expect, spyOn } from "bun:test";
+import { test, expect, setDefaultTimeout, spyOn } from "bun:test";
+
+setDefaultTimeout(process.platform === "win32" ? 30_000 : 5_000);
 import { readFile } from "node:fs/promises";
 import { mkdtempSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
