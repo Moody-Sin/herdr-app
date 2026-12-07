@@ -1,5 +1,51 @@
 # 进度日志
 
+## 会话：本轮复核与修复
+
+### 当前状态
+- **阶段：** 10 - 翻译缺口补齐与守门加强
+- **开始时间：** 当前会话
+
+### 已执行操作
+- 刷新 `upstream/master`（仍为 `a5b0c75`），确认本地领先 29 个提交且全部是中文集成；工作区起始干净。
+- Bun 全量 257 项通过、0 失败、2917 次断言；Rust 全量 651 项通过、0 失败、2 忽略。
+- 用脚本按 `defaults/layouts/*.json` 和 `src/commands.rs` 反推该有的翻译键，找出 20 条缺失键。
+- 逐一核对 Win98 访问键在英文与中文里的一致性，找出 26 条中文丢掉访问键。
+- 逐文件核对 `tr()`/`label()` 的英文回落文案与 `en-US.json` 是否一致：0 处漂移。
+- 复核 `src/` 内所有进入界面的英文：Rust 侧 45 条已在上轮接入翻译键，本轮无新增。
+
+### 本轮发现与修复
+- **翻译缺失 20 条**：`layout.option.main.space_marks.*` 与 `layout.option.main.helpers.*`（8 条，布局选项）、
+  命令面板自动命名的 12 条命令（`palette.*`）、`wsl.cannot_save_file`、`wsl.cannot_resolve_link`、
+  `welcome.ask_prompt`、`welcome.migrate_prompt`。已补齐并接入。
+- **命令面板漏翻**：`titleOf()` 从命令名拼英文标题，不查表。已改为先查 `palette.<命令名>`。
+- **反馈错误提示永远是英文**：`feedback::post()` 在 `std::thread::spawn` 的子线程里跑，`tr()` 读的是
+  `thread_local` 的设置，子线程里拿到的是默认值。已把 locale 传进子线程，并加回归测试。
+- **Win98 访问键在中文里丢了 26 条**：`label()` 原先只认 `&X`，中文的 `文件(&F)` 会把 `(` 划线；
+  另外 26 条中文根本没写 `&`。已让 `label()` 认 `(&X)`，并补齐 26 条的中文访问键（字母与英文一致）。
+- **键名误导**：`settings.restart_to_switch` 的占位符叫 `{locale}`，但填的是 WSL 发行版名。
+  已改名为 `settings.restart_to_switch_wsl`，占位符改为 `{target}`。
+- **守门加强**：新增 3 项测试——布局选项的键、命令面板自动命名命令的键、Win98 访问键不丢；
+  `src/i18n.rs` 的 Rust 侧扫描改为递归扫 `src/` 下所有子目录。新测试均经红绿验证。
+
+### 测试结果
+
+| 测试 | 预期 | 实际 | 状态 |
+|------|------|------|------|
+| Bun 全量（16 个文件） | 全部通过 | 260 通过 / 0 失败 / 3004 次断言 | 通过 |
+| `cargo test --locked -p herdr-app -p herdr-shell` | 全部通过 | 652 通过 / 0 失败 / 2 忽略 | 通过 |
+| kitchen-sink | 通过 | `incomplete deflate stream` | 失败（上游既有） |
+| `git diff --check` | 无空白错误 | 无 | 通过 |
+
+### 失败项说明
+- `kitchen_sink_mod_loads_renders_and_handles_events` 在 Windows QuickJS 的 `inflateSync(deflateSync(...))` 报
+  `incomplete deflate stream`。已用 `git stash` 对比：本轮改动前后同一行同样失败，是上游 Windows 环境的
+  QuickJS zlib 限制，与本地化无关。
+
+### 最终状态
+- 资源键：英文 909 条、中文 908 条（差的一条是故意只保留英文的 `english.only`）；占位符完全一致。
+- 未提交改动集中在翻译缺口、Win98 访问键、反馈线程语言、守门测试与文档。
+
 ## 会话：当前审查
 
 ### 当前状态

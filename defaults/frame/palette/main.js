@@ -77,7 +77,9 @@ const HIDDEN = new Set([
 
 function titleOf(name) {
   const [noun, verb] = name.split(".");
-  return { group: noun.charAt(0).toUpperCase() + noun.slice(1), title: `${verb.replace(/_/g, " ")} ${noun}`.replace(/^./, (c) => c.toUpperCase()) };
+  const group = noun.charAt(0).toUpperCase() + noun.slice(1);
+  const title = `${verb.replace(/_/g, " ")} ${noun}`.replace(/^./, (c) => c.toUpperCase());
+  return { group, title: label(`palette.${name}`, title) };
 }
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);

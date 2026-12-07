@@ -978,7 +978,7 @@ export default class Settings extends View {
     const hasWsl = window()?.platform === "windows" && (this.wslDistros.length > 0 || Boolean(selectedWsl) || Boolean(activeWsl));
     const connected = Boolean(version);
     const pendingRestart = hasWsl && selectedWsl !== activeWsl;
-    const localAbout = `${activeWsl ? `${translate("settings.wsl")} (${activeWsl}) · ` : ""}${connected || !hasWsl ? `${translate("settings.connected")} · ` : ""}${version ? `hc ${version}` : translate("settings.hc_version_unknown")}${pendingRestart ? ` · ${translate("settings.restart_to_switch", { locale: selectedWsl ?? translate("settings.windows") })}` : ""}`;
+    const localAbout = `${activeWsl ? `${translate("settings.wsl")} (${activeWsl}) · ` : ""}${connected || !hasWsl ? `${translate("settings.connected")} · ` : ""}${version ? `hc ${version}` : translate("settings.hc_version_unknown")}${pendingRestart ? ` · ${translate("settings.restart_to_switch_wsl", { target: selectedWsl ?? translate("settings.windows") })}` : ""}`;
     const restartBtn = div()
       .id("st-wsl-restart")
       .px(12)

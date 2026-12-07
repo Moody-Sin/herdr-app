@@ -9,6 +9,12 @@ const W = (name) => `mods/workspace-chrome/${name}.svg`;
 const PAGES = 4;
 const ASK = "Read ~/.config/herdr-app/AGENTS.md, then tell me what you can change in Herdr.";
 const MIGRATE = "Read `herdr-app --skill`, then migrate my keybinds and settings from ~/.config/herdr/config.toml";
+// The prompts are copied into an agent, so they are keys: they are translated
+// when the page is drawn, so a language change shows up without a restart.
+const prompt = (key, fallback) => {
+  const text = translate(key);
+  return text === key ? fallback : text;
+};
 const APPEARANCES = [
   [null, "settings.system"],
   ["light", "settings.light"],
@@ -328,7 +334,7 @@ export default class Welcome extends View {
       .child(this.para(t, translate("welcome.coming_p1")))
       .child(this.para(t, translate("welcome.coming_p2")))
       .child(this.para(t, translate("welcome.coming_p3")))
-      .child(this.copyLine(t, MIGRATE, "w-migrate-copy"));
+      .child(this.copyLine(t, prompt("welcome.migrate_prompt", MIGRATE), "w-migrate-copy"));
   }
 
   // Pages ---------------------------------------------------------------
@@ -490,7 +496,7 @@ export default class Welcome extends View {
         ),
       )
       .child(this.title(t, translate("welcome.yours_title"), translate("welcome.yours_body")))
-      .child(this.copyLine(t, ASK))
+      .child(this.copyLine(t, prompt("welcome.ask_prompt", ASK)))
       .child(this.para(t, translate("welcome.then_ask")))
       .child(
         v_flex()

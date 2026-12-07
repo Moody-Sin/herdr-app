@@ -64,6 +64,8 @@ function keyOf(text) {
 
 /**
  * A label in the Win98 font. `&File` underlines the F (its access key).
+ * A language that writes its access key the Chinese way, `文件(&F)`, gets the
+ * F underlined and the parentheses kept.
  * `o.raw` keeps the text as it is: it is the person's own name, not a
  * built-in label, and must not be translated.
  */
@@ -71,18 +73,24 @@ export function label(text, o = {}) {
   const raw = String(text ?? "");
   const s = o.raw ? raw : tr(keyOf(raw), raw);
 
-  const amp = o.noAccess ? -1 : s.indexOf("&");
-  let el;
-  if (amp >= 0 && amp < s.length - 1) {
-    el = h_flex().flex_none();
-    if (amp > 0) el = el.child(div().child(s.slice(0, amp)));
-    el = el.child(div().underline().child(s[amp + 1]));
-    if (amp + 2 < s.length) el = el.child(div().child(s.slice(amp + 2)));
-  } else {
-    el = div().child(s);
-  }
-  if (o.bold) el = el.font_weight(700);
-  if (o.color) el = el.text_color(o.color);
+  const el = o.noAccess ? div().child(s) : accessKey(s);
+  if (o.bold) el.font_weight(700);
+  if (o.color) el.text_color(o.color);
+  return el;
+}
+
+/** The label with its access key underlined: `&File` or `文件(&F)`. */
+function accessKey(s) {
+  const amp = s.indexOf("&");
+  if (amp < 0 || amp >= s.length - 1) return div().child(s);
+  const paren = s.slice(amp).match(/^\(&(.)\)/);
+  const head = paren ? s.slice(0, amp) + "(" : s.slice(0, amp);
+  const letter = paren ? paren[1] : s[amp + 1];
+  const tail = paren ? ")" + s.slice(amp + 4) : s.slice(amp + 2);
+  let el = h_flex().flex_none();
+  if (head) el = el.child(div().child(head));
+  el = el.child(div().underline().child(letter));
+  if (tail) el = el.child(div().child(tail));
   return el;
 }
 

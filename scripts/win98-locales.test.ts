@@ -29,3 +29,17 @@ test("Win98 的内置标签没有被原样留在英文里", () => {
   const untranslated = Object.keys(en).filter((name) => name.startsWith("win98.") && en[name] === zh[name]);
   expect(untranslated).toEqual([]);
 });
+
+test("Win98 的访问键在中文里也还在", () => {
+  // English marks an access key with &; Chinese writes it as (&X). A label
+  // that loses it has no underlined letter, so the menu looks broken.
+  const access = (text: string) => {
+    const marker = text.match(/&(.?)/);
+    return marker ? marker[1].toUpperCase() : null;
+  };
+  const lost = Object.keys(en)
+    .filter((name) => name.startsWith("win98.") && access(en[name]))
+    .filter((name) => access(zh[name]) !== access(en[name]))
+    .map((name) => `${name}: ${JSON.stringify(en[name])} → ${JSON.stringify(zh[name])}`);
+  expect(lost).toEqual([]);
+});

@@ -280,22 +280,21 @@ mod tests {
     fn rust_sources() -> Vec<std::path::PathBuf> {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut files = Vec::new();
-        for entry in std::fs::read_dir(&root).unwrap().flatten() {
+        collect_rs(&root, &mut files);
+        files.sort();
+        files
+    }
+
+    /// Every `.rs` under `dir`, at any depth.
+    fn collect_rs(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().is_some_and(|e| e == "rs") {
+            if path.is_dir() {
+                collect_rs(&path, files);
+            } else if path.extension().is_some_and(|e| e == "rs") {
                 files.push(path);
             }
         }
-        for folder in ["terminal", "mods"] {
-            let dir = root.join(folder);
-            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
-                let path = entry.path();
-                if path.extension().is_some_and(|e| e == "rs") {
-                    files.push(path);
-                }
-            }
-        }
-        files.sort();
-        files
     }
 }

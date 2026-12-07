@@ -12,3 +12,6 @@
 - Rust 里 `str::match_indices` 传字符串是子串搜索，不是正则；要按正则匹配得用 `regex::Regex::find_iter`。
 - `scripts/locales.test.ts` 会扫描 Rust 源码里 `tr("key")` / `translate("key")` 的形状；写这类扫描器时别把这两个名字原样写进源码，否则会被当成翻译键。
 - Windows 上 `git config core.autocrlf` 为 true，`docs/commands.md` 在工作区是 CRLF，`bun scripts/docs.ts check` 会误报生成页过期；`just docs-check` 只在 Linux 上跑。
+- `settings::get()` 读的是 `thread_local!` 的当前设置。子线程里它是默认值，不是用户选的值：`src/feedback.rs` 的 `post()` 在 `std::thread::spawn` 里跑，之前在那里调 `tr()` 拿到的永远是系统默认语言。要在子线程里显示当前语言，就把 locale 传进去。
+- 翻译门禁要查「缺键」，不只查「多键」：`scripts/locales.test.ts` 原来只查资源里有没有没人用的键，于是 `defaults/layouts/main.json` 新增的选项（`space_marks`、`helpers`）在中文界面里一直是英文。布局选项和命令面板的自动标题都按文件推导一遍，才查得出来。
+- 命令面板里没有列入 `NAMED`、也没被 `HIDDEN` 隐藏的命令，会用 `titleOf()` 从命令名拼一个英文标题。要给它自己的语言，就在 `defaults/locales/` 里加 `palette.<命令名>`，并让 `titleOf()` 先查表。

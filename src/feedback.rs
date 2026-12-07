@@ -8,6 +8,12 @@ fn tr(key: &str) -> String {
     crate::window::tr(key, &[])
 }
 
+/// The text in a given language: for the thread that sends a request, which
+/// has no access to the window's settings.
+fn tr_in(locale: &str, key: &str) -> String {
+    crate::i18n::text(locale, key, &std::collections::BTreeMap::new())
+}
+
 pub const MAX_IMAGES: usize = 3;
 const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
 
@@ -122,9 +128,12 @@ pub async fn send(body: Value, shots: Vec<String>) -> Result<(), String> {
     }
     let files = shots.iter().map(|s| shot_file(s)).collect::<Result<Vec<_>, _>>()?;
     let url = endpoint().ok_or_else(|| tr("feedback.source_build"))?;
+    // The sending thread has no access to the window's settings, so it is
+    // told which language to answer in.
+    let locale = crate::settings::get().locale.clone();
     let (tx, rx) = async_channel::bounded(1);
     std::thread::spawn(move || {
-        let result = post(&url, &body.to_string(), &files);
+        let result = post(&url, &body.to_string(), &files, &locale);
         if result.is_ok() { clear_shots(); }
         let _ = tx.send_blocking(result);
     });
@@ -133,11 +142,11 @@ pub async fn send(body: Value, shots: Vec<String>) -> Result<(), String> {
 
 /// Text alone goes as JSON (what every version sends); with screenshots, as a
 /// form: the same JSON in `feedback`, each image in `image`.
-fn post(url: &str, body: &str, files: &[PathBuf]) -> Result<(), String> {
+fn post(url: &str, body: &str, files: &[PathBuf], locale: &str) -> Result<(), String> {
     use std::io::Write;
     use std::process::Stdio;
     let null = if cfg!(windows) { "NUL" } else { "/dev/null" };
-    let network = || tr("feedback.not_reachable");
+    let network = || tr_in(locale, "feedback.not_reachable");
     let mut args: Vec<String> = ["-sS", "--max-time", "60", "-X", "POST"].map(String::from).to_vec();
     if files.is_empty() {
         args.extend(["-H", "content-type: application/json", "--data-binary", "@-"].map(String::from));
@@ -161,11 +170,11 @@ fn post(url: &str, body: &str, files: &[PathBuf]) -> Result<(), String> {
     if !out.status.success() { return Err(network()); }
     match String::from_utf8_lossy(&out.stdout).trim() {
         "204" => Ok(()),
-        "429" => Err(tr("feedback.rate_limited")),
-        "503" => Err(tr("feedback.unavailable")),
-        "400" => Err(tr("feedback.bad_request")),
-        "413" => Err(tr("feedback.too_large")),
-        _ => Err(tr("feedback.unexpected")),
+        "429" => Err(tr_in(locale, "feedback.rate_limited")),
+        "503" => Err(tr_in(locale, "feedback.unavailable")),
+        "400" => Err(tr_in(locale, "feedback.bad_request")),
+        "413" => Err(tr_in(locale, "feedback.too_large")),
+        _ => Err(tr_in(locale, "feedback.unexpected")),
     }
 }
 
@@ -198,5 +207,11 @@ mod tests {
         assert_eq!(sniff(b"GIF89a"), None);
         assert!(shot_file("data/frame-feedback/../../settings.json").is_err());
         assert!(shot_file("/etc/passwd").is_err());
+    }
+    /// The sending thread has no window, so it must be told the language.
+    #[test]
+    fn a_reply_is_in_the_language_it_was_asked_for() {
+        assert_eq!(tr_in("zh-CN", "feedback.rate_limited"), "提交过于频繁，请一分钟后重试。");
+        assert_eq!(tr_in("en-US", "feedback.rate_limited"), "Too many, try in a minute.");
     }
 }

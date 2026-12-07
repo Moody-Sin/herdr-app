@@ -259,7 +259,7 @@ export class SpaceList {
           if (r.code !== 0) {
             let error;
             try { error = JSON.parse(r.stdout || r.stderr).error?.message; } catch {}
-            throw new Error(error || r.stderr || r.stdout || "Couldn't connect.");
+            throw new Error(error || r.stderr || r.stdout || tr("spaces.connect_failed", "Couldn't connect."));
           }
         };
         if (!state.removed) {

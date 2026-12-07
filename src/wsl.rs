@@ -468,7 +468,7 @@ fn write_text_with(mut cmd: Command, path: &str, text: &str, expected: Option<&s
     cmd.args(["-c", write_text_script(), "sh", path,
         if expected.is_some() { "1" } else { "0" }, &expected_len.to_string(), &text.len().to_string()]);
     let out = run_wsl_input(cmd, WSL_TIMEOUT, Some(&input))?;
-    require_success(&out, "Cannot save file in WSL")
+    require_success(&out, &crate::window::tr("wsl.cannot_save_file", &[]))
 }
 
 fn path_with_core_first(path: &str, dir: &str) -> String {
@@ -687,7 +687,7 @@ pub fn file_link_paths(path: &Path) -> Result<(PathBuf, PathBuf), String> {
     let mut cmd = host_command();
     cmd.args(["-d", distro, "-e", "realpath", &guest]);
     let out = run_wsl_timed(cmd, WSL_TIMEOUT)?;
-    require_success(&out, "Cannot resolve file link in WSL")?;
+    require_success(&out, &crate::window::tr("wsl.cannot_resolve_link", &[]))?;
     let resolved = std::str::from_utf8(&out.stdout)
         .ok()
         .and_then(|path| path.strip_suffix('\n'))

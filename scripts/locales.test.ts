@@ -61,3 +61,47 @@ test("the fallback text in the code is the English text", () => {
   }
   expect(drift).toEqual([]);
 });
+
+test("every layout option has a translation", async () => {
+  // A layout's options are named by their own file, so a new option or a new
+  // choice is missing from the locales until someone adds it by hand. A label
+  // that is only a number (a gap width) needs no translation.
+  const names = (await readdir(new URL("defaults/layouts/", root), { recursive: true })) as string[];
+  const wanted = names.filter((name) => name.endsWith(".json"));
+  const missing: string[] = [];
+  for (const name of wanted) {
+    const layout = JSON.parse(await readFile(new URL(`defaults/layouts/${name}`, root), "utf8")) as {
+      options?: Record<string, { label?: string; description?: string; choices?: { value: string; label: string }[] }>;
+    };
+    const id = name.replace(/\.json$/, "");
+    for (const [option, spec] of Object.entries(layout.options ?? {})) {
+      const keys = [`layout.option.${id}.${option}.label`];
+      if (spec.description) keys.push(`layout.option.${id}.${option}.description`);
+      for (const choice of spec.choices ?? []) {
+        if (/[A-Za-z]/.test(choice.label)) keys.push(`layout.option.${id}.${option}.choice.${choice.value}`);
+      }
+      for (const key of keys) if (!(key in en)) missing.push(key);
+    }
+  }
+  expect(missing.sort()).toEqual([]);
+});
+
+test("every command the palette lists on its own has a translation", async () => {
+  // A command the palette has no name for gets an English title made from its
+  // own name, so it stays English in another language.
+  const commands = await readFile(new URL("src/commands.rs", root), "utf8");
+  const palette = await readFile(new URL("defaults/frame/palette/main.js", root), "utf8");
+  const named = new Set([...palette.matchAll(/\["([a-z_.]+)",\s*\{/g)].map((m) => m[1]));
+  const hidden = new Set(
+    [...palette.matchAll(/const HIDDEN = new Set\(\[([\s\S]*?)\]\);/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((n) => n[1])),
+  );
+  const missing: string[] = [];
+  for (const match of commands.matchAll(/cmd\(\s*"([^"]+)"\s*,\s*&\[(.*?)\]\s*,/gs)) {
+    const name = match[1];
+    if (named.has(name) || hidden.has(name)) continue;
+    // A command that needs an argument asks for it, so the palette skips it.
+    if ([...match[2].matchAll(/req\("([^"]+)"\)/g)].some((r) => r[1] !== "name")) continue;
+    if (!(`palette.${name}` in en)) missing.push(`palette.${name}`);
+  }
+  expect(missing.sort()).toEqual([]);
+});
