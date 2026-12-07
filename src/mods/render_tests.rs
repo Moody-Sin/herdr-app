@@ -1382,6 +1382,42 @@ fn palette_lists_the_entries_mods_declare_in_their_mod_json(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn a_language_change_does_not_break_the_settings_frame(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let mut p = props();
+    p["section"] = json!("look");
+    let mut values = fixture(true, p, updates("current", "current"));
+    values.insert("unavailableLayoutOptions".into(), json!({}));
+    // The locale the frame reads, as the person changes it.
+    let locale = Rc::new(RefCell::new("en-US".to_owned()));
+    let mut module = module(values, Rc::new(RefCell::new(Calls::default())));
+    let locale_reader = locale.clone();
+    module = module.function("settings", move |_| {
+        let mut value = serde_json::to_value(crate::settings::Settings::default()).unwrap();
+        value["locale"] = json!(locale_reader.borrow().clone());
+        Ok(to_host(&value))
+    });
+    let policy = Policy::new()
+        .with_storage_path(staged.0.join("store-locale.json"))
+        .with_capabilities(Capabilities::new().storage(true).read_roots([staged.0.clone()]))
+        .with_host_module(module).unwrap();
+    let root = staged.0.join("frame/settings");
+    let window = cx.add_window(|_, _| Empty);
+    let mut session = window.update(cx, |_, window, cx| {
+        DescriptionSession::load(ShellRuntime::new_isolated().unwrap(), root, policy, window, cx).unwrap()
+    }).unwrap();
+    cx.run_until_parked();
+    window.update(cx, |_, window, cx| { session.describe(window, cx).unwrap(); }).unwrap();
+    // The person picks another language: the frame sees a new locale.
+    *locale.borrow_mut() = "zh-CN".to_owned();
+    let tree = window
+        .update(cx, |_, window, cx| session.describe(window, cx).unwrap())
+        .expect("a language change must not break the frame");
+    assert!(tree.contains("st-locale-zh-CN"), "the language picker must still render: {tree}");
+}
+
+#[gpui::test]
 fn option_key_settings_are_only_shown_on_macos(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);
     let staged = Staged::new();

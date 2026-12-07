@@ -78,9 +78,9 @@ fn read(core: &Core, machine: &str, timeout: Duration) -> Result<(Document, u64)
     let document = if result["value"].is_null() {
         Document::default()
     } else {
-        serde_json::from_value(result["value"].clone()).map_err(|e| Outcome::Undecodable(format!("Cannot read this machine's layout: {e}")))?
+        serde_json::from_value(result["value"].clone()).map_err(|e| Outcome::Undecodable(crate::window::tr("window.cannot_read_layout", &[("error", &e.to_string())])))?
     };
-    let version = result["version"].as_u64().ok_or_else(|| Outcome::Undecodable("Layout document has no version".into()))?;
+    let version = result["version"].as_u64().ok_or_else(|| Outcome::Undecodable(crate::window::tr("window.layout_no_version", &[])))?;
     Ok((document, version))
 }
 
@@ -95,7 +95,7 @@ pub fn round_timeout(core: &Core, work: Work, timeout: Duration) -> (String, Out
         Some(document) => match core.call_timeout("doc.set", json!({"name":"herdr-app", "on":on, "version":work.version, "value":document}), timeout) {
             Ok(v) => match v["version"].as_u64() {
                 Some(version) => Outcome::Written(document, version),
-                None => Outcome::Undecodable("Layout write returned no version".into()),
+                None => Outcome::Undecodable(crate::window::tr("window.layout_write_no_version", &[])),
             },
             Err(e) if hc::error_kind(&e) == Some("conflict") => match read(core, &work.machine, deadline.saturating_duration_since(std::time::Instant::now())) {
                 Ok((d, v)) => Outcome::Conflict(d, v),

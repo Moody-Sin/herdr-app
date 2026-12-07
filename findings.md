@@ -59,6 +59,13 @@
 - 资源审计为英文 825 键、中文 824 键，唯一缺失键是显式豁免的 `english.only`。占位符完全一致。相同值只有 `Esc`、`Agent`、`Mod`、`Herdr`、`WSL`、`Windows` 等快捷键、产品名、技术名或平台名。
 - Win98 菜单中的静态英文由 `kit.js` 的 `label()` 通过 `win98.*` 键统一翻译，`raw` 仅用于用户名称、空间名称等动态内容。Win98 专项测试和漏翻扫描均通过。
 
+## 本轮新发现
+
+- **切换语言会让设置页崩溃（严重）**：`defaults/frame/settings/main.js` 在 `render()` 里比对 `settings().locale`，语言变化时调用 `fontSearch()` 重建 `InputState`。渲染阶段禁止新建保留状态，运行时抛 `InputState.new(...) cannot run during render`，整页设置界面报错退出。修复是把输入框的创建移到字体列表打开的事件处理器。回归测试 `mods::render_tests::a_language_change_does_not_break_the_settings_frame`。
+- **Rust 原生界面仍有 45 条硬编码英文**：终端发送提示、反馈校验与提交错误、WSL 的各类报错、文件读写限制、布局同步错误等直接进入界面。已全部改为翻译键，中英文资源同步补齐（英文键 825 → 885）。
+- **原生界面缺少守门**：此前只有 JS 侧的 `locale-coverage.test.ts` 扫描漏翻，Rust 侧没有。新增 `i18n::tests::the_rust_side_shows_no_english_of_its_own`，按「进入界面的位置」扫描英文字面量，并经红绿验证。
+- `api/gpui-kit.d.ts` 与 `api/released/gpui-kit.d.ts` 不一致是上游既有状态（上游自身也不一致），本次未触及；`api/herdr.d.ts` 只新增了 `translate`，无破坏性变更。
+
 ## 资源
 
 - 上游远程：`https://github.com/herdrdev/herdr-app`

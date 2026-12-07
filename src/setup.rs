@@ -236,7 +236,7 @@ fn choose_core(bin: PathBuf) -> Result<(PathBuf, Option<String>), String> {
         let path = bin.display().to_string();
         return Err(tr("setup.not_core", &[("path", path.as_str())]));
     }
-    let warning = settings::remember_core(&bin.to_string_lossy()).err().map(|e| format!("Cannot save settings: {e}"));
+    let warning = settings::remember_core(&bin.to_string_lossy()).err().map(|e| tr("setup.settings_error_detail", &[("error", &e.to_string())]));
     Ok((bin, warning))
 }
 

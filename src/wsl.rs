@@ -125,7 +125,7 @@ pub fn prepend_path(dir: &Path) {
 }
 
 fn environment() -> Result<Env, String> {
-    let distro = active().ok_or("WSL is not active")?;
+    let distro = active().ok_or_else(|| crate::window::tr("wsl.not_active", &[]))?;
     ENV.lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(Instant::now(), || query_env(distro))
@@ -140,7 +140,7 @@ fn query_env(distro: &str) -> Result<Env, String> {
     let mut command = host_command();
     command.args(["-d", distro, "--cd", "~", "-e", "sh", "-c", script]);
     let out = run_wsl_timed(command, WSL_TIMEOUT)?;
-    require_success(&out, &format!("Cannot reach WSL ({distro})"))?;
+    require_success(&out, &crate::window::tr("wsl.unreachable", &[("distro", distro)]))?;
     let text = decode_output(&out.stdout);
     let mut lines = text.lines();
     let home = lines.next().filter(|s| s.starts_with('/')).ok_or_else(|| {
@@ -187,7 +187,7 @@ fn run_wsl_input(mut command: Command, timeout: Duration, input: Option<&[u8]>) 
             let _ = std::fs::remove_file(&self.path);
         }
     }
-    let io_error = |e: std::io::Error| format!("Cannot run WSL: {e}");
+    let io_error = |e: std::io::Error| crate::window::tr("wsl.cannot_run", &[("error", &e.to_string())]);
     let capture = |stream| -> Result<OutputFile, String> {
         let path = std::env::temp_dir().join(format!(
             "herdr-wsl-env-{}-{}-{}-{stream}",
@@ -259,7 +259,7 @@ fn run_wsl_input(mut command: Command, timeout: Duration, input: Option<&[u8]>) 
                     .len()
                     > LIMIT
                 {
-                    return Err("WSL output exceeds 1 MiB".into());
+                    return Err(crate::window::tr("wsl.output_too_large", &[]));
                 }
             }
             if Instant::now() >= deadline {
@@ -285,7 +285,7 @@ fn run_wsl_input(mut command: Command, timeout: Duration, input: Option<&[u8]>) 
             .read_to_end(&mut bytes)
             .map_err(io_error)?;
         if bytes.len() as u64 > LIMIT {
-            return Err("WSL output exceeds 1 MiB".into());
+            return Err(crate::window::tr("wsl.output_too_large", &[]));
         }
         Ok(bytes)
     };
@@ -507,13 +507,13 @@ fn core_probe_result(out: &Output) -> Result<Option<String>, String> {
     if out.status.code() == Some(3) {
         return Ok(None);
     }
-    require_success(out, "Cannot reach the selected WSL distribution")?;
+    require_success(out, &crate::window::tr("wsl.unreachable_selected", &[]))?;
     let text = decode_output(&out.stdout);
     let found = text
         .lines()
         .next()
         .filter(|s| !s.is_empty())
-        .ok_or("WSL returned an empty herdr-core probe; check the selected distribution.")?;
+        .ok_or_else(|| crate::window::tr("wsl.empty_core_probe", &[]))?;
     Ok(Some(found.to_owned()))
 }
 
@@ -640,7 +640,7 @@ fn converted_path(bytes: &[u8], path: &str, direction: &str) -> Result<String, S
     let text = decode_output(bytes);
     let text = text.strip_suffix('\n').unwrap_or(&text);
     if text.is_empty() || (direction == "-u" && !text.starts_with('/')) {
-        return Err(format!("WSL did not return an absolute path for {path}"));
+        return Err(crate::window::tr("wsl.not_absolute_path", &[("path", path)]));
     }
     Ok(text.to_owned())
 }
@@ -661,7 +661,7 @@ fn host_path_with(
             part == ".." || (part != "." && (part.ends_with(' ') || part.ends_with('.')))
         })
     {
-        return Err("Cannot access a WSL path containing a literal backslash, '..', or a name ending in a space or period through Windows. Use a guest command instead.".into());
+        return Err(crate::window::tr("wsl.unsafe_path", &[]));
     }
     convert(&s).map(PathBuf::from)
 }
@@ -692,7 +692,7 @@ pub fn file_link_paths(path: &Path) -> Result<(PathBuf, PathBuf), String> {
         .ok()
         .and_then(|path| path.strip_suffix('\n'))
         .filter(|path| path.starts_with('/'))
-        .ok_or("WSL did not return an absolute UTF-8 path for the file link")?;
+        .ok_or_else(|| crate::window::tr("wsl.not_absolute_utf8", &[]))?;
     let resolved = PathBuf::from(resolved);
     Ok((host_path(&resolved, distro)?, resolved))
 }

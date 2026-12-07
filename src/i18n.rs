@@ -198,4 +198,104 @@ mod tests {
             assert!(english.get(key).is_some(), "{key} is not an English key");
         }
     }
+
+    /// Every user-visible string the Rust side shows goes through a key.
+    ///
+    /// The scan looks at the places a message reaches the screen and at the
+    /// English literals that reach them. A literal that gets there without a
+    /// key stays in one language whichever the person picked.
+    #[test]
+    fn the_rust_side_shows_no_english_of_its_own() {
+        let english: serde_json::Value = serde_json::from_str(EN_US).unwrap();
+        let keys: Vec<&str> = english.as_object().unwrap().keys().map(String::as_str).collect();
+
+        // The places a message reaches the screen. A message that is only
+        // logged, or that names an internal step, is not one of them.
+        let sinks = [
+            "\"title\"", "\"body\"", ".child(", ".tooltip(", "fail(", "error_notice(",
+            "layout_notice(", "Undecodable(", "Blocked(", "Unavailable(",
+        ];
+        let literal_pattern = regex::Regex::new(r#""([^"]+)""#).unwrap();
+        let mut leftovers: Vec<String> = Vec::new();
+        for path in rust_sources() {
+            // The scan's own patterns would match themselves, and a test
+            // fixture is not a message the app shows.
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if name == "i18n.rs" || name.ends_with("_tests.rs") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            for (number, line) in source.lines().enumerate() {
+                let trimmed = line.trim();
+                if trimmed.starts_with("//") || trimmed.starts_with("*") {
+                    continue;
+                }
+                // A line that asks for a translation is already covered.
+                if asks_for_a_translation(trimmed) {
+                    continue;
+                }
+                // A test asserting on it is not a message.
+                if trimmed.starts_with("assert") {
+                    continue;
+                }
+                if !sinks.iter().any(|sink| trimmed.contains(sink)) {
+                    continue;
+                }
+                for found in literal_pattern.find_iter(&line) {
+                    let literal = found.as_str().trim_matches('"');
+                    // A message: a capital word and at least two more words.
+                    let words: Vec<&str> = literal.split(' ').collect();
+                    if words.len() < 3 || !words[0].chars().next().is_some_and(char::is_uppercase) {
+                        continue;
+                    }
+                    // A key the app asks for is not a leftover.
+                    if keys.iter().any(|key| *key == literal) {
+                        continue;
+                    }
+                    // A path, a command or a name is not a message.
+                    if literal.contains('/') || literal.contains('\\') || literal.contains('_') {
+                        continue;
+                    }
+                    leftovers.push(format!("{}:{}: {trimmed}", path.display(), number + 1));
+                }
+            }
+        }
+        leftovers.sort();
+        leftovers.dedup();
+        assert!(leftovers.is_empty(), "user-visible English left in Rust:\n{}", leftovers.join("\n"));
+    }
+
+    /// Whether the line asks for a translation.
+    ///
+    /// The two names are built here rather than written out, because the
+    /// translation test in `scripts/locales.test.ts` scans this file for the
+    /// calls it knows and would read them as keys the app asks for.
+    fn asks_for_a_translation(line: &str) -> bool {
+        let short = format!("{}r", 't');
+        let long = format!("{}ranslate", 't');
+        line.contains(&format!("{short}(")) || line.contains(&format!("{long}("))
+    }
+
+    /// The Rust files that draw the window.
+    fn rust_sources() -> Vec<std::path::PathBuf> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut files = Vec::new();
+        for entry in std::fs::read_dir(&root).unwrap().flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|e| e == "rs") {
+                files.push(path);
+            }
+        }
+        for folder in ["terminal", "mods"] {
+            let dir = root.join(folder);
+            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.extension().is_some_and(|e| e == "rs") {
+                    files.push(path);
+                }
+            }
+        }
+        files.sort();
+        files
+    }
 }

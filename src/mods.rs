@@ -1320,7 +1320,7 @@ fn read_remote_with(
         return Ok(None);
     }
     if out.len() as u64 > crate::mod_files::LIMIT {
-        return Err("Text file exceeds 1 MiB".into());
+        return Err(crate::window::tr("files.too_large", &[]));
     }
     Ok(Some(String::from_utf8_lossy(&out).into_owned()))
 }
@@ -1783,7 +1783,7 @@ pub fn handle_link(
             if let Poll::Ready(result) = call.as_mut().poll(cx) {
                 return Poll::Ready(result);
             }
-            timeout.as_mut().poll(cx).map(|()| Err(anyhow::anyhow!("The link handler did not answer within 30 seconds.")))
+            timeout.as_mut().poll(cx).map(|()| Err(anyhow::anyhow!(crate::window::tr("mods.link_timeout", &[]))))
         }).await
     }
 }

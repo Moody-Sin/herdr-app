@@ -98,7 +98,7 @@ fn prepare_wsl_check() -> Result<(), String> {
     wsl::init(choices.wsl);
     if let Some(distro) = wsl::active() {
         // A check runs real mod operations. Never fall back to an unvalidated `hc`.
-        let bin = core_bin::find(choices.core.as_deref())?.ok_or_else(|| format!("No guest herdr-core found in WSL ({distro}); install it in Setup before checking mods."))?;
+        let bin = core_bin::find(choices.core.as_deref())?.ok_or_else(|| crate::window::tr("main.no_guest_core", &[("distro", distro)]))?;
         core_bin::use_core(bin);
     }
     Ok(())

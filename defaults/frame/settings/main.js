@@ -40,7 +40,6 @@ export default class Settings extends View {
     this.section = sections().some((s) => s.id === asked) ? asked : "look";
     this.picking = null; // "font" | "ui_font" | "wsl" while its list is open
     this.filter = "";
-    this.locale = settings()?.locale;
     this.fontInput = this.fontSearch();
     this.renameInput = InputState.new();
     this.renameInput.on("focus", (_e, cx) => { this.renameFocused = true; cx.notify(); });
@@ -128,9 +127,11 @@ export default class Settings extends View {
     }
   }
 
-  // The placeholder is fixed when an input is made: follow a language change.
+  // The placeholder belongs to the input, so it is fixed when the input is
+  // made. It is made when the list opens, so it speaks the language of that
+  // moment rather than the one the window started in.
   fontSearch() {
-    const input = InputState.new({ value: this.fontInput?.value() ?? "", placeholder: translate("settings.search_fonts") });
+    const input = InputState.new({ placeholder: translate("settings.search_fonts") });
     input.on("change", (_e, cx) => { this.filter = this.fontInput.value(); cx.notify(); });
     return input;
   }
@@ -556,9 +557,15 @@ export default class Settings extends View {
       .on_click((_e, cx) => {
         this.picking = open ? null : which;
         this.filter = "";
-        this.fontInput.set_value("");
-        if (this.picking) this.fontInput.focus();
-        else this.handle.focus();
+        if (this.picking) {
+          // The input is made here, in an event handler, so its placeholder
+          // follows the language the person is looking at now.
+          this.fontInput?.release();
+          this.fontInput = this.fontSearch();
+          this.fontInput.focus();
+        } else {
+          this.handle.focus();
+        }
         cx.notify();
       })
       .child(div().font_family(family).text_size(13.5).text_color(t.foreground).child(family));
@@ -1151,10 +1158,6 @@ export default class Settings extends View {
 
   render(cx) {
     const t = theme();
-    if (settings()?.locale !== this.locale) {
-      this.locale = settings()?.locale;
-      this.fontInput = this.fontSearch();
-    }
     const u = updates();
     const waiting = Boolean(u.app.ready || (u.core.ready && !u.core.managed));
     const viewport = globalThis.window.viewport_size();

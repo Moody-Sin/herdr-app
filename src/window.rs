@@ -155,7 +155,9 @@ fn launch_failure(record: &Value, output: &str) -> Option<String> {
     }
     let lines = output.lines().filter(|l| !l.trim().is_empty()).collect::<Vec<_>>();
     let tail = lines[lines.len().saturating_sub(5)..].join("\n");
-    Some(if tail.is_empty() { format!("Exit code {code}") } else { format!("Exit code {code}\n{tail}") })
+    let code = code.to_string();
+    let text = tr("window.exit_code", &[("code", code.as_str())]);
+    Some(if tail.is_empty() { text } else { format!("{text}\n{tail}") })
 }
 
 /// The shipped layouts (defaults/layouts): `main` is Herdr's window (spaces
@@ -905,7 +907,7 @@ impl AppWindow {
                     if failures == 3 && let (Some(message), Some(id)) = (message, notice.as_ref()) {
                         if this.update_in(cx, |this, window, cx| {
                             this.open_overlay(id.clone(), json!({"kind":"toast", "notification":{
-                                "title":message, "body":"Herdr will reconnect automatically. Your last layout is kept.", "level":"warning"
+                                "title":message, "body":tr("window.reconnect_kept", &[]), "level":"warning"
                             }}), window, cx);
                         }).is_err() { return; }
                     }
@@ -2508,7 +2510,7 @@ impl AppWindow {
                     Ok(true) => {}
                     Err((name, error)) => {
                         tracing::warn!(mod_name = %name, "link.js: {error}");
-                        this.error_notice(&format!("Link handler {name} failed"), &error, window, cx);
+                        this.error_notice(&tr("window.link_handler_failed", &[("name", &name)]), &error, window, cx);
                         this.link_errors.insert(name, error);
                     }
                 }
@@ -2870,10 +2872,10 @@ impl AppWindow {
     fn require_document(&self, machine: Option<&str>) -> Result<(), String> {
         match self.documents.get(machine.unwrap_or("")) {
             Some(slot) if slot.available => Ok(()),
-            Some(slot) => Err(slot.error.clone().unwrap_or_else(|| "This machine's layout is unavailable. Try again when it reconnects.".into())),
+            Some(slot) => Err(slot.error.clone().unwrap_or_else(|| tr("window.layout_unavailable_retry", &[]))),
             None => Err(match machine {
-                Some(m) => format!("Herdr has no machine called {m}. See hc machine ls; machines added with --temp stay out of Herdr."),
-                None => "This machine's layout is unavailable. Try again when it reconnects.".into(),
+                Some(m) => tr("window.no_machine", &[("name", m)]),
+                None => tr("window.layout_unavailable_retry", &[]),
             }),
         }
     }
@@ -3092,7 +3094,7 @@ impl AppWindow {
         let space = self.model.active_space().map(|p| p.id.clone()).ok_or("no space to keep it in")?;
         let machine = self.machine_of(&space);
         if addr.split_once('/').map(|(m, _)| m) != machine.as_deref() {
-            return Err("A terminal's pane must stay on its own machine.".into());
+            return Err(tr("window.terminal_own_machine", &[]));
         }
         self.require_document(machine.as_deref())?;
         let target = matches!(place, "right" | "down").then(|| self.model.focused_pane()).flatten();
@@ -4052,10 +4054,12 @@ impl AppWindow {
                 if updating {
                     match crate::update::apply() {
                         Ok(true) => {}
-                        Ok(false) => return self.fail("no update is ready yet"),
+                        Ok(false) => return self.fail(tr("window.no_update_ready", &[])),
                         Err(error) => {
-                            let reason = format!("Couldn't replace Herdr's files: {error}.");
-                            return self.fail(if cfg!(windows) { format!("Close Herdr's terminals (or restart Windows) and try again. {reason}") } else { reason });
+                            let reason = tr("window.update_failed", &[("error", &error.to_string())]);
+                            return self.fail(if cfg!(windows) {
+                                tr("window.update_failed_windows", &[("reason", reason.as_str())])
+                            } else { reason });
                         }
                     }
                     self.drain_documents(window, cx);
@@ -5624,9 +5628,9 @@ impl AppWindow {
         let core = crate::update::core();
         let core = core.ready.filter(|_| !core.updating && core.managed.is_none());
         match (crate::update::ready(), core) {
-            (Some(a), Some(c)) => Some(format!("Herdr {a} and herdr-core {c} are ready")),
-            (Some(a), None) => Some(format!("Herdr {a} is ready")),
-            (None, Some(c)) => Some(format!("herdr-core {c} is ready")),
+            (Some(a), Some(c)) => Some(tr("window.app_and_core_ready", &[("app", &a), ("core", &c)])),
+            (Some(a), None) => Some(tr("window.app_ready_label", &[("version", &a)])),
+            (None, Some(c)) => Some(tr("window.core_ready_label", &[("version", &c)])),
             (None, None) => None,
         }
     }
@@ -5880,7 +5884,7 @@ fn reconnect_wait(distro: Option<&str>, failures: u32) -> (Duration, Option<Stri
     match distro {
         Some(distro) => (
             Duration::from_secs(u64::from(failures.saturating_add(1).min(5))),
-            (failures >= 3).then(|| format!("Waiting for WSL ({distro})…")),
+            (failures >= 3).then(|| tr("window.waiting_wsl", &[("distro", distro)])),
         ),
         None => (Duration::from_secs(1), None),
     }

@@ -14,7 +14,7 @@ static READS: LazyLock<Mutex<PendingReads>> = LazyLock::new(Mutex::default);
 pub fn read(path: &Path) -> ReadResult {
     let open = || {
         if !std::fs::metadata(path)?.is_file() {
-            return Err(std::io::Error::other("Not a regular file"));
+            return Err(std::io::Error::other(crate::window::tr("files.not_a_regular_file", &[])));
         }
         let mut options = std::fs::OpenOptions::new();
         options.read(true);
@@ -26,7 +26,7 @@ pub fn read(path: &Path) -> ReadResult {
         }
         let file = options.open(path)?;
         if !file.metadata()?.is_file() {
-            return Err(std::io::Error::other("Not a regular file"));
+            return Err(std::io::Error::other(crate::window::tr("files.not_a_regular_file", &[])));
         }
         Ok(file)
     };
@@ -40,7 +40,7 @@ pub fn read(path: &Path) -> ReadResult {
         .read_to_string(&mut text)
         .map_err(|e| e.to_string())?;
     if text.len() as u64 > LIMIT {
-        return Err("Text file exceeds 1 MiB".into());
+        return Err(crate::window::tr("files.too_large", &[]));
     }
     Ok(Some(text))
 }
@@ -48,15 +48,15 @@ pub fn read(path: &Path) -> ReadResult {
 pub(crate) fn write(path: &Path, text: &str, expected: Option<&str>) -> Result<(), String> {
     let _guard = WRITES.lock().map_err(|e| e.to_string())?;
     if text.len() as u64 > LIMIT {
-        return Err("Text file exceeds 1 MiB".into());
+        return Err(crate::window::tr("files.too_large", &[]));
     }
     if read(path)?.as_deref() != expected {
         return Err(
-            "The file changed outside Herdr. Reload before saving; your draft is still here."
+            crate::window::tr("files.changed_outside", &[])
                 .into(),
         );
     }
-    let parent = path.parent().ok_or("File needs a parent directory")?;
+    let parent = path.parent().ok_or_else(|| crate::window::tr("files.needs_parent", &[]))?;
     std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     if expected.is_none() {
         let mut f = std::fs::OpenOptions::new()
@@ -89,7 +89,7 @@ pub(crate) fn write(path: &Path, text: &str, expected: Option<&str>) -> Result<(
         .map_err(|e| e.to_string())?;
         f.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
         if read(&target)?.as_deref() != expected {
-            return Err("The file changed while saving. Reload before saving.".into());
+            return Err(crate::window::tr("files.changed_while_saving", &[]));
         }
         std::fs::rename(&temp, &target).map_err(|e| e.to_string())
     })();
@@ -125,7 +125,7 @@ fn write_in_namespace(path: &Path, text: &str, expected: Option<&str>, distro: O
     if let Some(guest) = distro.and_then(|d| crate::wsl::guest_path(path, d)) {
         let _guard = WRITES.lock().map_err(|e| e.to_string())?;
         if text.len() as u64 > LIMIT || expected.is_some_and(|s| s.len() as u64 > LIMIT) {
-            return Err("Text file exceeds 1 MiB".into());
+            return Err(crate::window::tr("files.too_large", &[]));
         }
         crate::wsl::write_text(&guest, text, expected)
     } else {

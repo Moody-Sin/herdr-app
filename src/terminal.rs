@@ -220,7 +220,7 @@ pub struct TerminalView {
     pub right_click_to_program: bool,
     /// Files on their way to this terminal's machine for over a second: what
     /// the pane says meanwhile, by send.
-    sending: Vec<(u64, &'static str)>,
+    sending: Vec<(u64, String)>,
     grid: Rc<RefCell<Grid>>,
     focus: FocusHandle,
     was_focused: bool,
@@ -854,7 +854,7 @@ impl TerminalView {
                 let bytes = self.grid.borrow().vt.paste_bytes(&text);
                 self.send(&bytes);
             }
-            Err(body) => drag_paths::unavailable(body),
+            Err(body) => drag_paths::unavailable(&body),
         }
     }
 
@@ -868,7 +868,7 @@ impl TerminalView {
                     self.dropped(paths.paths.iter().map(PathBuf::from).collect(), cx);
                 }
             }
-            Err(body) => drag_paths::unavailable(body),
+            Err(body) => drag_paths::unavailable(&body),
         }
     }
 
@@ -901,15 +901,15 @@ impl TerminalView {
     /// paths there; `copies`: the local files were only for sending.
     fn put_there(&self, paths: Vec<std::path::PathBuf>, copies: bool, cx: &mut Context<Self>) {
         if let Err(body) = drag_paths::validate_upload(&paths) {
-            return drag_paths::unavailable(body);
+            return drag_paths::unavailable(&body);
         }
         let addr = self.address.clone();
         static SENDS: AtomicU64 = AtomicU64::new(0);
         let send = SENDS.fetch_add(1, Ordering::Relaxed);
         let label = match (copies, paths.len()) {
-            (true, _) => "Sending image…",
-            (false, 1) => "Sending file…",
-            _ => "Sending files…",
+            (true, _) => tr("terminal.sending_image", &[]),
+            (false, 1) => tr("terminal.sending_file", &[]),
+            _ => tr("terminal.sending_files", &[]),
         };
         let done = Rc::new(Cell::new(false));
         let shown = done.clone();
@@ -1791,11 +1791,12 @@ fn put_answer(stdout: &[u8], stderr: &[u8]) -> Result<String, String> {
 fn refusal_notice(refused: &[(String, String)]) -> Option<(String, String)> {
     match refused {
         [] => None,
-        [(name, why)] => Some((format!("Couldn't send {name}"), why.clone())),
+        [(name, why)] => Some((tr("terminal.couldnt_send", &[("name", name.as_str())]), why.clone())),
         many => {
             let mut why: Vec<&str> = many.iter().map(|(_, w)| w.as_str()).collect();
             why.dedup();
-            Some((format!("Couldn't send {} files", many.len()), why.join("; ")))
+            let count = many.len().to_string();
+            Some((tr("terminal.couldnt_send_files", &[("count", count.as_str())]), why.join("; ")))
         }
     }
 }
@@ -3684,7 +3685,7 @@ impl Render for TerminalView {
                         .bg(crate::settings::color("raised"))
                         .text_color(hsla(vt::theme().fg))
                         .text_xs()
-                        .child(*label),
+                        .child(label.clone()),
                 )
             })
     }

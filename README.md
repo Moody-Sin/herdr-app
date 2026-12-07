@@ -113,7 +113,7 @@ just install
 bun test scripts/locales.test.ts scripts/locale-coverage.test.ts scripts/win98-locales.test.ts
 ```
 
-`locale-coverage.test.ts` 扫描内置界面里漏翻译的硬编码英文；`win98-locales.test.ts` 扫描 Win98 布局里的标签。
+`locale-coverage.test.ts` 扫描内置界面里漏翻译的硬编码英文；`win98-locales.test.ts` 扫描 Win98 布局里的标签。Rust 侧由 `cargo test -p herdr-app the_rust_side_shows_no_english_of_its_own` 把关：原生界面里的英文文案必须走翻译键。
 
 ### 对比绘制改动
 
