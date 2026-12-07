@@ -49,6 +49,16 @@
 | Windows 隐藏 bare 仓库路径断言仍期待反斜杠 | 在 `scripts/spaces.test.ts` 中统一通过 `gitPath` 规范化路径 |
 | kitchen-sink 在 Windows QuickJS 的 `inflateSync(deflateSync(...))` 稳定失败 | 单独重跑确认与本次改动无关，保留为当前环境的上游兼容性阻塞 |
 
+## 本轮新鲜复核
+
+- `git fetch upstream master --prune` 后，`upstream/master` 仍为 `a5b0c75`，且是当前 `HEAD` `60a2f4a` 的祖先。复核开始时工作区没有未提交产品改动，修复译文后仅新增 `defaults/locales/zh-CN.json` 及本次审计记录的工作区改动；`git diff --check` 通过。
+- Bun Windows 专项共 257 项通过、0 项失败、2917 次断言。
+- Rust `cargo test --locked -p herdr-app -p herdr-shell` 共 649 项通过、0 项失败、2 项忽略，另有上游 kitchen-sink 集成测试失败，错误为 `incomplete deflate stream`。
+- 独立 `herdr-shell` 标准模块测试中，纯模块绘制测试在 Windows 上得到空快照，其余 4 项通过。该测试和 kitchen-sink 都位于上游运行时路径，当前分支没有修改 `crates/herdr-shell`、QuickJS 或 zlib 实现。
+- kitchen-sink 的失败调用 `inflateSync(deflateSync("hello"))` 位于 fixture 中新增 `translate("app.settings", ...)` 调用之前。相对上游的 fixture 差异只有翻译 API 覆盖调用，故失败与本地化接入没有因果路径。
+- 资源审计为英文 825 键、中文 824 键，唯一缺失键是显式豁免的 `english.only`。占位符完全一致。相同值只有 `Esc`、`Agent`、`Mod`、`Herdr`、`WSL`、`Windows` 等快捷键、产品名、技术名或平台名。
+- Win98 菜单中的静态英文由 `kit.js` 的 `label()` 通过 `win98.*` 键统一翻译，`raw` 仅用于用户名称、空间名称等动态内容。Win98 专项测试和漏翻扫描均通过。
+
 ## 资源
 
 - 上游远程：`https://github.com/herdrdev/herdr-app`
