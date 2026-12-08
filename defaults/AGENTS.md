@@ -946,8 +946,9 @@ What's about the user, never a look:
   Mods read it with `settings().locale` and translate with `translate(key, args)`.
   `translate` returns the key itself when it has no entry, so a mod keeps
   working with an older Herdr. The keys ship in `locales/en-US.json` and
-  `locales/zh-CN.json` under the app's folder; a mod that wants its own
-  translations keeps them in its own files.
+  `locales/zh-CN.json` under the app's folder (`appHome()`), where a mod can
+  read them with `readTextFile`; a mod that wants its own translations keeps
+  them in its own files.
 - `layouts` holds choices made in Settings > Look, under
   `layouts.<layout name>.<option key>`. A chosen value is saved even if it
   equals the declared default. Unknown keys and outdated values stay in

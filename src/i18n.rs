@@ -8,6 +8,13 @@ pub const SUPPORTED_LOCALES: &[&str] = &["en-US", "zh-CN"];
 const EN_US: &str = include_str!("../defaults/locales/en-US.json");
 const ZH_CN: &str = include_str!("../defaults/locales/zh-CN.json");
 
+/// The shipped locales, as `(file name, content)`. They are written to the
+/// app's folder on start so a mod can read the keys it wants to translate
+/// with, and so the files a person edits stay theirs.
+pub fn shipped_locales() -> [(&'static str, &'static str); 2] {
+    [("en-US.json", EN_US), ("zh-CN.json", ZH_CN)]
+}
+
 pub enum Lookup {
     Text(String),
     Missing,
@@ -159,6 +166,21 @@ mod tests {
     #[test]
     fn invalid_locales_use_english() {
         assert_eq!(text("fr-FR", "app.settings", &BTreeMap::new()), "Settings");
+    }
+
+    /// The mod guide says the keys ship in the app's folder. They must be
+    /// there, and be the same files the app itself reads.
+    #[test]
+    fn the_shipped_locales_are_written_where_the_guide_says() {
+        let root = crate::test_tmp().join(format!("herdr-locales-{}", std::process::id()));
+        let app = root.join("app");
+        std::fs::create_dir_all(&app).unwrap();
+        crate::mods::write_shipped_locales(&app).unwrap();
+        for (name, content) in shipped_locales() {
+            let path = app.join("locales").join(name);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), content, "{name}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

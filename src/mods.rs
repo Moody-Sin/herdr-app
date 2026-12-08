@@ -108,6 +108,8 @@ pub fn write_workspace() -> std::io::Result<()> {
     write_if_changed(&dir.join("herdr.d.ts"), DECLARATIONS)?;
     let types = herdr_shell::type_declarations(&herdr_shell::FrozenComponentRegistry::default());
     write_if_changed(&dir.join("gpui-kit.d.ts"), &types)?;
+    // The built-in keys, so a mod can read the ones it wants to use.
+    write_shipped_locales(&dir)?;
     let _ = std::fs::remove_dir_all(frame_dir());
     for (path, bytes) in FRAME_MODS {
         let file = frame_dir().join(path);
@@ -450,6 +452,17 @@ fn write_if_changed(path: &Path, content: impl AsRef<[u8]>) -> std::io::Result<(
     let content = content.as_ref();
     if std::fs::read(path).ok().as_deref() != Some(content) {
         std::fs::write(path, content)?;
+    }
+    Ok(())
+}
+
+/// Writes the built-in translation keys into the app's folder, where the
+/// mod guide says they are. A mod reads the ones it wants to use.
+pub(crate) fn write_shipped_locales(dir: &Path) -> std::io::Result<()> {
+    let locales = dir.join("locales");
+    std::fs::create_dir_all(&locales)?;
+    for (name, content) in crate::i18n::shipped_locales() {
+        write_if_changed(&locales.join(name), content)?;
     }
     Ok(())
 }

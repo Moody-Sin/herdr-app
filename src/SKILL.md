@@ -196,7 +196,8 @@ those files or the generated guide. The app rewrites them on start.
   `settings().locale` and render built-in strings with `translate(key, args)`;
   it returns the key itself when there is no entry, so a mod keeps working
   with an older Herdr. The built-in keys live in `locales/en-US.json` and
-  `locales/zh-CN.json` under the app's folder.
+  `locales/zh-CN.json` under the app's folder (`appHome()`), where a mod can
+  read them with `readTextFile`.
 - `updates` in settings.json (`"auto"`, `"notify"` or `"off"`, default `"auto"`)
   picks how the app checks for its own updates: automatic checks hourly and
   installs downloaded updates on quit or restart; notify-only checks hourly
