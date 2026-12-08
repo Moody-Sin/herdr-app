@@ -15,3 +15,7 @@
 - `settings::get()` 读的是 `thread_local!` 的当前设置。子线程里它是默认值，不是用户选的值：`src/feedback.rs` 的 `post()` 在 `std::thread::spawn` 里跑，之前在那里调 `tr()` 拿到的永远是系统默认语言。要在子线程里显示当前语言，就把 locale 传进去。
 - 翻译门禁要查「缺键」，不只查「多键」：`scripts/locales.test.ts` 原来只查资源里有没有没人用的键，于是 `defaults/layouts/main.json` 新增的选项（`space_marks`、`helpers`）在中文界面里一直是英文。布局选项和命令面板的自动标题都按文件推导一遍，才查得出来。
 - 命令面板里没有列入 `NAMED`、也没被 `HIDDEN` 隐藏的命令，会用 `titleOf()` 从命令名拼一个英文标题。要给它自己的语言，就在 `defaults/locales/` 里加 `palette.<命令名>`，并让 `titleOf()` 先查表。
+- 上游把 `segmented()` 改成通用组件后，本地分支里「外观」选择器的 `st-ap-${key}` 元素 id 会变。`segmented()` 的选项第三项用来给元素 id 一个稳定的短名（如 `system`），不要用翻译后的文案做 id：切语言就会换 id，测试和外部自动化会跟丢。
+- 合并上游新增界面文案时，别把上游的英文字面量直接搬进来。先把上游的每个新字符串列出来，配成翻译键，再用 `tr("key", "English fallback")` 的形式接上，`scripts/locales.test.ts` 的「fallback 文本与 en-US 一致」会把漏掉的挑出来。
+- 设置页的布局选项翻译键是 `layout.option.<布局名>.<选项>.label`，其中布局名取自 `shared("layout")`。渲染测试的 fixture 若没设这个 shared 值，键会变成 `layout.option.undefined.*`，翻译全部失效、界面显示英文。测中文渲染前要先 `shared("layout")` 设成 `main`。
+- `defaults/locales/*.json` 的键顺序不是严格字典序（有些键组是按主题成块排的）。用脚本重新排序会产生几百行无关 diff；新增键直接追加到文件末尾更合适。

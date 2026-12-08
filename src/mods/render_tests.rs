@@ -136,8 +136,16 @@ struct Calls {
 
 fn updates(app: &str, core: &str) -> Value {
     json!({
-        "app": {"version":"0.1.0", "updates":app != "source", "ready": (app == "ready").then_some("0.1.1")},
+        "app": {
+            "version": "0.1.0",
+            "updates": app != "source",
+            "ready": (app == "ready").then_some("0.1.1"),
+            "available": matches!(app, "available" | "downloading" | "failed").then_some("0.1.1"),
+            "downloading": app == "downloading",
+            "error": (app == "failed").then_some("offline"),
+        },
         "core": {"version":"0.1.5", "ready":(core == "ready").then_some("0.1.6"), "managed":(core == "managed").then_some("homebrew"), "error":(core == "error").then_some("offline"), "updating":core == "updating"},
+        "mode": "auto", "off_because": null, "check_failed": false,
         "checked":1700000000, "checks":app != "source", "checking":false
     })
 }
@@ -1418,6 +1426,109 @@ fn a_language_change_does_not_break_the_settings_frame(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn the_updates_settings_render_in_simplified_chinese(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let mut p = props();
+    p["section"] = json!("updates");
+    let mut values = fixture(true, p, updates("available", "ready"));
+    values.insert("unavailableLayoutOptions".into(), json!({}));
+    let mut module = module(values, Rc::new(RefCell::new(Calls::default())));
+    // The frame asks for translations; the host answers them in Chinese.
+    module = module.function("translate", |a| {
+        let args = a
+            .get(1)
+            .and_then(herdr_shell::HostValue::as_object)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|(key, value)| match value {
+                        herdr_shell::HostValue::Str(text) => Some((key.clone(), text.clone())),
+                        herdr_shell::HostValue::Number(number) => Some((key.clone(), number.to_string())),
+                        herdr_shell::HostValue::Bool(flag) => Some((key.clone(), flag.to_string())),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok(crate::i18n::text("zh-CN", a.string(0)?, &args).into())
+    });
+    let policy = Policy::new()
+        .with_storage_path(staged.0.join("store-zh.json"))
+        .with_capabilities(Capabilities::new().storage(true).read_roots([staged.0.clone()]))
+        .with_host_module(module).unwrap();
+    let root = staged.0.join("frame/settings");
+    let window = cx.add_window(|_, _| Empty);
+    let mut session = window.update(cx, |_, window, cx| {
+        DescriptionSession::load(ShellRuntime::new_isolated().unwrap(), root, policy, window, cx).unwrap()
+    }).unwrap();
+    cx.run_until_parked();
+    let tree = window
+        .update(cx, |_, window, cx| session.describe(window, cx).unwrap())
+        .expect("the updates section must render in Chinese");
+    for label in ["更新模式", "应用更新", "自动", "仅通知", "关闭", "检查更新", "立即检查", "下载"] {
+        assert!(tree.contains(label), "{label} is missing from the Chinese updates section: {tree}");
+    }
+    for english in ["Update mode", "App updates", "Notify only", "Check now", "Download"] {
+        assert!(!tree.contains(english), "{english} is still English: {tree}");
+    }
+}
+
+/// The look section in Simplified Chinese: every label the section shows
+/// comes from a translation key, so an English word on screen is a missing
+/// or unused key.
+#[gpui::test]
+fn the_look_settings_render_in_simplified_chinese(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let mut p = props();
+    p["section"] = json!("look");
+    let mut values = fixture(true, p, updates("current", "current"));
+    values.insert("unavailableLayoutOptions".into(), json!({}));
+    // The layout the settings page shows the options of.
+    let calls = Rc::new(RefCell::new(Calls::default()));
+    calls.borrow_mut().shared.insert("layout".into(), json!("main"));
+    let mut module = module(values, calls);
+    module = module.function("translate", |a| {
+        let args = a
+            .get(1)
+            .and_then(herdr_shell::HostValue::as_object)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|(key, value)| match value {
+                        herdr_shell::HostValue::Str(text) => Some((key.clone(), text.clone())),
+                        herdr_shell::HostValue::Number(number) => Some((key.clone(), number.to_string())),
+                        herdr_shell::HostValue::Bool(flag) => Some((key.clone(), flag.to_string())),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok(crate::i18n::text("zh-CN", a.string(0)?, &args).into())
+    });
+    let policy = Policy::new()
+        .with_storage_path(staged.0.join("store-zh-look.json"))
+        .with_capabilities(Capabilities::new().storage(true).read_roots([staged.0.clone()]))
+        .with_host_module(module).unwrap();
+    let root = staged.0.join("frame/settings");
+    let window = cx.add_window(|_, _| Empty);
+    let mut session = window.update(cx, |_, window, cx| {
+        DescriptionSession::load(ShellRuntime::new_isolated().unwrap(), root, policy, window, cx).unwrap()
+    }).unwrap();
+    cx.run_until_parked();
+    let tree = window
+        .update(cx, |_, window, cx| session.describe(window, cx).unwrap())
+        .expect("the look section must render in Chinese");
+    for label in ["外观模式", "深色", "浅色", "跟随系统", "尺寸与字体", "界面语言", "窗格间距", "侧栏按钮", "空间标记", "帮手"] {
+        assert!(tree.contains(label), "{label} is missing from the Chinese look section: {tree}");
+    }
+    for english in ["Appearance", "Pane gaps", "Sidebar button", "Space marks", "Helpers", "Size and fonts", "Language"] {
+        assert!(!tree.contains(english), "{english} is still English: {tree}");
+    }
+}
+
+#[gpui::test]
 fn option_key_settings_are_only_shown_on_macos(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);
     let staged = Staged::new();
@@ -1450,12 +1561,7 @@ fn settings_sections_and_updates(cx: &mut TestAppContext) {
             p["section"] = json!("updates");
             let tree = describe(cx, &staged, "frame/settings", true, p, updates(app, core), None)
                 .unwrap_or_else(|e| panic!("updates/{app}/{core}: {e:#}"));
-            if app == "current" && core == "current" {
-                assert!(
-                    tree.contains("check-app") && tree.contains("check-core"),
-                    "both update buttons must exist: {tree}"
-                );
-            }
+            assert_eq!(tree.matches("st-check-updates").count(), usize::from(app != "source"), "{tree}");
         }
     }
     for (checking, checked, asked) in [
@@ -1469,16 +1575,103 @@ fn settings_sections_and_updates(cx: &mut TestAppContext) {
         let mut u = updates("current", "current");
         u["checked"] = json!(checked);
         u["checking"] = json!(checking);
+        u["check_failed"] = json!(!checking && checked.is_none());
         let setup = asked.then_some("this.asked = Date.now();");
         let tree = describe(cx, &staged, "frame/settings", true, p, u, setup).unwrap();
         let succeeded = !checking && checked.is_some();
         assert_eq!(tree.contains("Up to date"), succeeded, "success requires a completed, successful check: {tree}");
-        if !checking && checked.is_none() {
-            assert!(tree.contains("check-app") && tree.contains("check-core"), "failed checks must remain retryable: {tree}");
-        }
+        assert_eq!(tree.contains("st-check-updates"), !checking, "checks must be available whenever idle: {tree}");
         assert!(tree.contains(if checking { "Checking" } else if succeeded { "Up to date" } else { "Check your connection" }), "check status missing: {tree}");
     }
-    eprintln!("27 settings cases, each twice: {:?}", start.elapsed());
+    for (mode, app, disabled, expected) in [
+        ("off", "current", false, "Automatic checks are off."),
+        ("notify", "available", false, "0.1.1 is available."),
+        ("notify", "downloading", false, "Downloading 0.1.1…"),
+        ("notify", "failed", false, "Try again"),
+        ("notify", "ready", false, "Restart to update"),
+        ("off", "source", true, "Updates are turned off by HERDR_APP_NO_UPDATE."),
+    ] {
+        let mut p = props();
+        p["section"] = json!("updates");
+        let mut u = updates(app, "current");
+        u["mode"] = json!(mode);
+        u["checked"] = Value::Null;
+        u["off_because"] = json!(disabled.then_some("HERDR_APP_NO_UPDATE"));
+        let tree = describe(cx, &staged, "frame/settings", true, p, u, None).unwrap();
+        assert!(tree.contains(expected), "updates/{mode}/{app}: {tree}");
+        assert_eq!(tree.contains("st-check-updates"), !disabled, "{tree}");
+        assert!(!tree.contains("Check your connection"), "no metadata check failed: {tree}");
+    }
+    eprintln!("settings cases: {:?}", start.elapsed());
+}
+
+#[gpui::test]
+fn settings_can_check_again_when_both_updates_are_available(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let mut update = updates("available", "ready");
+    update["mode"] = json!("off");
+    let tree = describe(cx, &staged, "frame/settings", true, json!({"section":"updates"}), update, None).unwrap();
+    for label in ["Download", "Update herdr-core", "Check now"] {
+        assert!(tree.contains(label), "{label}: {tree}");
+    }
+    assert_eq!(tree.matches("st-check-updates").count(), 1, "{tree}");
+}
+
+#[gpui::test]
+fn settings_keeps_restart_available_while_a_newer_update_is_offered(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    for (app, status, download) in [
+        ("available", "0.1.2 is available.", Some("Download")),
+        ("failed", "Download failed. offline", Some("Try again")),
+        ("downloading", "Downloading 0.1.2…", None),
+    ] {
+        let mut u = updates(app, "current");
+        u["mode"] = json!("notify");
+        u["app"]["ready"] = json!("0.1.1");
+        u["app"]["available"] = json!("0.1.2");
+        let tree = describe(cx, &staged, "frame/settings", true, json!({"section":"updates"}), u, None).unwrap();
+        assert!(tree.contains(status), "{app}: {tree}");
+        assert!(tree.contains("0.1.1 is ready. Restart to install it."), "{app}: {tree}");
+        assert!(tree.contains("Restart to update"), "{app}: {tree}");
+        assert_eq!(tree.contains("st-app-download"), download.is_some(), "{app}: {tree}");
+        if let Some(label) = download {
+            assert!(tree.contains(label), "{app}: {tree}");
+        }
+    }
+}
+
+#[gpui::test]
+fn update_dots_stay_quiet_during_an_automatic_download(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    for (mode, app, ready, dot) in [
+        ("auto", "downloading", false, false),
+        ("notify", "downloading", false, true),
+        ("auto", "downloading", true, true),
+        ("auto", "ready", false, true),
+        ("auto", "failed", false, true),
+    ] {
+        let mut u = updates(app, "current");
+        u["mode"] = json!(mode);
+        if ready {
+            u["app"]["ready"] = json!("0.1.1");
+            u["app"]["available"] = json!("0.1.2");
+        }
+        for (entry, props, marker) in [
+            ("frame/settings", json!({"section":"updates"}), ".w[Number(7.0)] .h[Number(7.0)]"),
+            ("mods/sheet-side", json!({"part":"foot"}), ".size[Number(5.0)] .rounded_full"),
+            ("mods/workspace-chrome", json!({"footer":true}), ".size[Number(6.0)] .rounded_full"),
+        ] {
+            let tree = describe(cx, &staged, entry, true, props, u.clone(), None).unwrap();
+            assert_eq!(tree.contains(marker), dot, "{entry}/{mode}/{app}/{ready}: {tree}");
+            if entry == "frame/settings" && app == "downloading" {
+                let version = u["app"]["available"].as_str().unwrap();
+                assert!(tree.contains(&format!("Downloading {version}…")), "{tree}");
+            }
+        }
+    }
 }
 
 #[gpui::test]
@@ -1580,7 +1773,7 @@ fn settings_keep_notes_in_the_whats_new_window(cx: &mut TestAppContext) {
     let mut p = props();
     p["section"] = json!("updates");
     let tree = describe(cx, &staged, "frame/settings", true, p, update.clone(), None).unwrap();
-    assert!(tree.contains("st-whats-new") && tree.contains("st-app-update") && tree.contains("st-check-core"));
+    assert!(tree.contains("st-whats-new") && tree.contains("st-app-update") && tree.contains("st-check-updates"));
     assert!(!tree.contains("Newest details") && !tree.contains("Older headline"));
     let mut p = props();
     p["notes"] = notes;

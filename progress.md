@@ -1,6 +1,105 @@
 # 进度日志
 
-## 会话：本轮复核与修复
+## 会话：合并上游后的全面复核与守门加强
+
+### 当前状态
+- **阶段：** 11 - 复核上游差异、本地破坏与翻译质量
+- **开始时间：** 当前会话
+
+### 已执行操作
+- 确认工作区状态：`master` 停在 `3adf94b`，工作区是一次**未提交的合并结果**
+  （`3adf94b` + `upstream/master` 5 个新提交 `d36da24/678c25f/f83a1c2/8736fa8/29d8995`
+  + 人工冲突解决）。用 `git merge-tree --write-tree` 算出纯合并树，确认 7 个冲突文件
+  已逐个解决，工作区无冲突标记残留。
+- 拉取最新 `upstream/master`（仍是 `d36da24`），确认上游无新提交。
+- 全量测试：Bun 16 个文件 261 通过 / 0 失败 / 3031 断言；Rust 664 通过 / 0 失败 / 2 忽略。
+  `kitchen_sink_mod_loads_renders_and_handles_events` 仍失败，报 `incomplete deflate stream`——
+  失败点在上游自带的 `tests/fixtures/kitchen-sink/main.js`（`inflateSync(deflateSync(...))`），
+  是 Windows QuickJS 的 zlib 限制，与本地化无关。
+- 逐文件比对合并结果与上游：上游行为（更新模式 `auto/notify/off`、隐藏标签计数、
+  CADisplayLink 主队列绘制、serde_json 升级）全部保留，本地只叠加 `tr()` 包装与翻译键。
+  `src/update.rs` 与上游逐字节相同。
+- 翻译资源核对：英文 934 键、中文 933 键（差的一条是故意只保留英文的 `english.only`）；
+  占位符完全一致；无死键；`translate("...")` 的每个键都存在；内置界面无漏翻的硬编码英文。
+- 逐条审阅本轮新增的 33 条翻译键的中文译文。
+
+### 本轮发现与修复
+- **发现（测试环境）**：设置页的布局选项翻译键含 `shared("layout")`，渲染测试的 fixture
+  未设置该 shared 值，键会退化成 `layout.option.undefined.*`，中文渲染全部失效。
+  已在新测试里显式设置 `shared("layout") = "main"`。
+- **新增守卫测试** `the_look_settings_render_in_simplified_chinese`：用中文 host 渲染设置页
+  「外观」分区，断言 10 条中文文案在、7 条英文不在。经红绿验证（把
+  `layout.option.main.pane_gaps.label` 改成英文后测试确实失败，改回后通过）。
+- **更新 lessons.md**：记录 `shared("layout")` 缺失导致布局选项翻译失效这一坑。
+
+### 用临时端到端扫描找残留英文
+写了一个临时测试，用中文 host 渲染全部内置 mod/frame（25 个入口），把上屏文本里
+像英文句子的片段抓出来。确认剩余的只有：快捷键（`Ctrl ⇧ E`）、字体名（`JetBrains Mono`）、
+用户自己的数据（`Herdr 98`、`A prefilled message`）——都不是漏翻。扫描后已删除该临时测试。
+
+### 测试结果
+
+| 测试 | 预期 | 实际 | 状态 |
+|------|------|------|------|
+| Bun 全量（16 个文件） | 全部通过 | 261 通过 / 0 失败 / 3031 断言 | 通过 |
+| `cargo test --locked -p herdr-app -p herdr-shell` | 全部通过 | 664 通过 / 0 失败 / 2 忽略 | 通过 |
+| kitchen-sink | 通过 | `incomplete deflate stream` | 失败（上游 Windows QuickJS zlib 限制） |
+| `git diff --check` | 无空白错误 | 无 | 通过 |
+
+### 最终状态
+- 工作区为未提交的合并结果 + 本轮新增的守卫测试与文档更新。
+- 上游行为无破坏，翻译无缺失，占位符无漂移，内置界面无残留英文。
+
+
+## 会话：合并上游 0.1.21 基线与本轮审查
+
+### 当前状态
+- **阶段：** 10 - 合并上游并补齐新增文案翻译
+- **开始时间：** 当前会话
+
+### 已执行操作
+- 刷新 `upstream/master`：`d36da24`，比本地基线 `a5b0c75` 多 5 个提交（更新模式、隐藏标签计数、
+  终端重绘修复、CADisplayLink 修复、serde_json 升级）。本地领先 30 个中文集成提交。
+- `git merge upstream/master` 产生 7 个冲突文件，逐个手动解决。
+- 上游把设置页的 `appearancePicker` 改成通用 `segmented()`；本地保留该组件，并把选项第三项
+  用作稳定元素 id（`system`/`light`/`dark`），避免用译文做 id。
+- 上游把标签页滚动条换成左右两侧的隐藏标签计数（`more-left`/`more-right`），本地把
+  「还有 N 个」接入翻译键。
+- 上游新增 `app.download_update` 命令与 `updates` 设置项（`auto`/`notify`/`off`）。
+- 用 `git stash` 对照验证 kitchen-sink 失败与本次改动无关（上游同环境同样失败）。
+
+### 本轮发现与修复
+- **上游新增界面文案全是英文**：设置 › 更新的「更新模式」「应用更新」「自动/仅通知/关闭」
+  「检查更新」「立即检查」「下载」「正在下载」「下载失败」「已发布」等，以及标签页的
+  「还有 N 个标签页」、更新提示条的「已发布」等。共补 31 条翻译键。
+- **Rust 侧三条会进 toast 的英文**：`updates are disabled by HERDR_APP_NO_UPDATE`、
+  `herdr-core is up to date`。已接入 `window.updates_disabled_by_env` 与
+  `window.core_up_to_date`。
+- **上游改版让 8 条翻译键失效**：`settings.app_ready`、`settings.core_ready`、
+  `settings.source_build`、`settings.not_checked_source`、`settings.up_to_date_checked`、
+  `settings.update_hint`、`window.app_and_core_ready`、`window.core_ready_label`。
+  已删除（`scripts/locales.test.ts` 的「每个键都要被用到」把住了）。
+- **`palette.app.download_update` 缺失**：新命令 `app.download_update` 在命令面板里没有名字，
+  会拼出英文标题。已补。
+- **守门加强**：新增端到端渲染测试 `the_updates_settings_render_in_simplified_chinese`
+  （断言更新页出现中文、且不出现对应英文），新增 settings.json 写入测试
+  （更新模式落到 `updates` 键，选“自动”时删除该键）。
+
+### 测试结果
+
+| 测试 | 预期 | 实际 | 状态 |
+|------|------|------|------|
+| Bun 全量（18 个文件） | 全部通过 | 271 通过 / 0 失败 / 3089 次断言 | 通过 |
+| `cargo test --locked -p herdr-app -p herdr-shell` | 全部通过 | 664 通过 / 0 失败 / 2 忽略 | 通过 |
+| `bun test scripts/api-lock.test.ts` | 全部通过 | 46 通过 / 0 失败 | 通过 |
+| kitchen-sink | 通过 | `incomplete deflate stream` | 失败（上游既有，已 stash 对照确认） |
+| `git diff --check` | 无空白错误 | 无 | 通过 |
+
+### 最终状态
+- 资源键：英文 934 条、中文 933 条（差的一条是故意只保留英文的 `english.only`）；占位符完全一致。
+- 工作区为未提交的合并结果：`master` 仍是 `3adf94b`，合并结果尚未提交。
+
+## 会话：上一轮复核与修复
 
 ### 当前状态
 - **阶段：** 10 - 翻译缺口补齐与守门加强

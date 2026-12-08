@@ -21,15 +21,14 @@ const sections = () => [
 
 const LOOKS = { main: "Herdr", terminals: "Terminals", win98: "Herdr 98" };
 const APPEARANCES = [
-  [null, "settings.system"],
-  ["light", "settings.light"],
-  ["dark", "settings.dark"],
+  [null, "settings.system", "system"],
+  ["light", "settings.light", "light"],
+  ["dark", "settings.dark", "dark"],
 ];
 const LOCALES = [
   ["en-US", "English"],
   ["zh-CN", "简体中文"],
 ];
-
 // What the app uses when settings.json names no font (settings.rs).
 const DEFAULT_FONT = "JetBrains Mono";
 const DEFAULT_UI_FONT = "Geist";
@@ -461,8 +460,7 @@ export default class Settings extends View {
       );
   }
 
-  appearancePicker(t, cx) {
-    const now = this.person.appearance ?? null;
+  segmented(t, id, options, current, select) {
     return h_flex()
       .p(2)
       .gap(2)
@@ -471,25 +469,29 @@ export default class Settings extends View {
       .border_color(t.border)
       .bg(t.background)
       .children(
-        APPEARANCES.map(([value, key]) =>
+        options.map(([value, label, key]) =>
           div()
-            .id(`st-ap-${key}`)
+            .id(`${id}-${key ?? value}`)
             .px(12)
             .py(4)
             .rounded(6)
             .text_size(13)
             .cursor_pointer()
-            .when(now === value, (el) => el.bg(t.raised).text_color(t.foreground).border_1().border_color(t.border))
-            .when(now !== value, (el) => el.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
-            .on_click((_e, cx) =>
-              this.change((p) => {
-                if (value === null) delete p.appearance;
-                else p.appearance = value;
-              }, cx),
-            )
-            .child(translate(key)),
+            .when(current === value, (el) => el.bg(t.raised).text_color(t.foreground).border_1().border_color(t.border))
+            .when(current !== value, (el) => el.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
+            .on_click((_e, cx) => select(value, cx))
+            .child(label),
         ),
       );
+  }
+
+  appearancePicker(t) {
+    return this.segmented(t, "st-ap", APPEARANCES.map(([value, key, id]) => [value, translate(key), id]), this.person.appearance ?? null, (value, cx) =>
+      this.change((p) => {
+        if (value === null) delete p.appearance;
+        else p.appearance = value;
+      }, cx),
+    );
   }
 
   themePicker(t, light) {
@@ -689,7 +691,7 @@ export default class Settings extends View {
       .gap(26)
       .child(this.layoutPicker(t, cx))
       .child(this.group(t, translate("settings.theme"), [
-        this.row(t, translate("settings.appearance"), translate("settings.appearance_hint"), this.appearancePicker(t, cx)),
+        this.row(t, translate("settings.appearance"), translate("settings.appearance_hint"), this.appearancePicker(t)),
         this.row(t, translate("settings.dark"), null, this.themePicker(t, false)),
         this.row(t, translate("settings.light"), null, this.themePicker(t, true)),
       ], translate("settings.theme_hint")))
@@ -1037,58 +1039,89 @@ export default class Settings extends View {
 
   updates(t) {
     const u = updates();
+    const a = u.app;
+    const c = u.core;
+    const checks = !u.off_because && u.checks !== false;
     const at = (secs) => {
       const d = new Date(secs * 1000);
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     };
-    const result = u.checking
-      ? translate("settings.checking")
-      : u.checked
-        ? translate("settings.up_to_date_checked", { time: at(u.checked) })
-        : translate("settings.no_check");
-    // Pressed: "Checking…" while it looks, then "Up to date" for a moment
-    // (a find changes the row instead). One per row: an element shows once.
     const asked = this.asked && Date.now() - this.asked < 3000;
-    const check = (id) =>
-      !u.checks
-        ? null
-        : u.checking && this.asked
-          ? div().px(12).py(5).text_size(13).text_color(t.dim).child(translate("settings.checking"))
-          : asked && u.checked && !u.checking
-            ? div().px(12).py(5).text_size(13).text_color(t.ansi2).child(translate("settings.up_to_date"))
-            : this.button(t, id, translate("settings.check_now"), (_e, cx) => {
-                this.asked = Date.now();
-                run("app.check_updates");
-                cx.notify();
-              });
+    const current = !a.ready && !a.available && !c.ready;
+    const result = u.checking ? null : u.checked
+      ? `${current ? `${asked ? "✓ " : ""}${translate("settings.up_to_date")} ` : ""}${translate("settings.checked_at", { time: at(u.checked) })}`
+      : u.check_failed
+        ? translate("settings.no_check")
+        : u.mode === "off" ? translate("settings.automatic_checks_off") : translate("settings.checks_hourly");
+    const check = u.checking
+      ? div().px(12).py(5).text_size(13).text_color(t.dim).child(translate("settings.checking"))
+      : this.button(t, "st-check-updates", translate("settings.check_now"), (_e, cx) => {
+          this.asked = Date.now();
+          run("app.check_updates");
+          cx.notify();
+        });
     const primary = (id, label, f) =>
       div().id(id).px(12).py(5).rounded(7).cursor_pointer().bg(t.accent).text_color(t.accent_foreground).text_size(13).font_semibold().hover((s) => s.opacity(0.9)).on_click(f).child(label);
-    const app = !u.app.updates
-      ? [translate("settings.source_build"), null]
-      : u.app.ready
-        ? [translate("settings.app_ready", { version: u.app.ready }), primary("st-app-update", translate("settings.restart_to_update"), () => run("app.update"))]
-        : [result, check("st-check-app")];
-    const c = u.core;
-    const core = c.managed
-      ? [translate("settings.managed_by", { manager: c.managed }) + (c.ready ? ` ${translate("settings.available", { version: c.ready })}` : ""), u.checks ? check("st-check-core") : null]
-      : c.updating
-        ? [translate("settings.updating_terminals"), null]
-        : c.error
-          ? [translate("settings.update_failed", { error: c.error }), primary("st-core-retry", translate("settings.try_again"), () => run("app.update_core"))]
-          : c.ready
-            ? [translate("settings.core_ready", { version: c.ready }), primary("st-core-update", translate("settings.update_core"), () => run("app.update_core"))]
-            : u.checks
-              ? [result, check("st-check-core")]
-              : [translate("settings.not_checked_source"), null];
+    const disabled = translate("settings.updates_disabled_by_env");
+    const ready = !u.off_because && a.updates && a.ready;
+    const staged = !ready ? null : u.mode === "auto"
+      ? translate("settings.ready_installs_on_quit", { version: ready })
+      : translate("settings.ready_restart_to_install", { version: ready });
+    let app;
+    if (u.off_because) {
+      app = [disabled, null];
+    } else if (!a.updates) {
+      app = [translate("settings.this_build_updates_with_git"), null];
+    } else if (a.downloading) {
+      app = [a.available ? translate("settings.downloading_version", { version: a.available }) : translate("settings.downloading"), null];
+    } else if (a.available || a.error) {
+      app = [
+        a.error ? translate("settings.download_failed", { error: a.error }) : translate("settings.version_available", { version: a.available }),
+        a.available ? primary("st-app-download", a.error ? translate("settings.try_again") : translate("settings.download"), () => run("app.download_update")) : null,
+      ];
+    } else {
+      app = [null, null];
+    }
+    const core = u.off_because
+      ? [translate("settings.core_updates_off"), null]
+      : c.managed
+        ? [`${translate("settings.managed_by", { manager: c.managed })}${c.ready ? ` ${translate("settings.available", { version: c.ready })}` : ""}`, null]
+        : c.updating
+          ? [translate("settings.updating_terminals"), null]
+          : c.error
+            ? [translate("settings.update_failed", { error: c.error }), primary("st-core-retry", translate("settings.try_again"), () => run("app.update_core"))]
+            : c.ready
+              ? [translate("settings.core_version_available", { version: c.ready }), primary("st-core-update", translate("settings.update_core"), () => run("app.update_core"))]
+              : checks
+                ? [null, null]
+                : [translate("settings.no_core_release_checks"), null];
+
+    const descriptions = {
+      auto: translate("settings.mode_auto_hint"),
+      notify: translate("settings.mode_notify_hint"),
+      off: translate("settings.mode_off_hint"),
+    };
     return v_flex().w_full().gap(26)
+      .when(checks, (el) => el.child(this.group(t, translate("settings.update_mode"), [
+        this.row(t, translate("settings.app_updates"), descriptions[u.mode], this.segmented(t, "st-updates", [
+          ["auto", translate("settings.mode_auto"), "auto"],
+          ["notify", translate("settings.mode_notify"), "notify"],
+          ["off", translate("settings.mode_off"), "off"],
+        ], u.mode, (value, cx) => this.change((p) => {
+          if (value === "auto") delete p.updates;
+          else p.updates = value;
+        }, cx))),
+        this.row(t, translate("settings.check_for_updates"), result, check),
+      ])))
       .child(this.group(t, "Herdr", [
-        this.row(t, `Herdr ${u.app.version}`, app[0], h_flex().max_w_full().flex_wrap().gap(8)
+        this.row(t, `Herdr ${a.version}`, [app[0], staged].filter(Boolean).join(" "), h_flex().max_w_full().flex_wrap().gap(8)
           .child(this.button(t, "st-whats-new", translate("settings.whats_new"), () => { closeOverlay(props()?.overlay); run("app.whats_new"); }))
-          .when(Boolean(app[1]), (el) => el.child(app[1]))),
+          .when(Boolean(app[1]), (el) => el.child(app[1]))
+          .when(Boolean(ready), (el) => el.child(primary("st-app-update", translate("settings.restart_to_update"), () => run("app.update"))))),
       ]))
       .child(this.group(t, "herdr-core", [
         this.row(t, `herdr-core ${c.version ?? ""}`, core[0], core[1] ?? div()),
-      ], translate("settings.update_hint")));
+      ]));
   }
 
 
@@ -1159,7 +1192,7 @@ export default class Settings extends View {
   render(cx) {
     const t = theme();
     const u = updates();
-    const waiting = Boolean(u.app.ready || (u.core.ready && !u.core.managed));
+    const waiting = Boolean(u.app.ready || (u.app.available && !(u.mode === "auto" && u.app.downloading)) || (u.core.ready && !u.core.managed));
     const viewport = globalThis.window.viewport_size();
     const zoom = settings().zoom;
     const compact = viewport.width / zoom < 700;

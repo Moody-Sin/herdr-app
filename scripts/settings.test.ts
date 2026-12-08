@@ -92,6 +92,7 @@ const commands: string[] = [];
 let otherLayouts: Record<string, { title?: string }> = {};
 const makeElement = () => record ? recordElement() : element;
 let unavailable: Record<string, unknown> = {};
+let updateState: Record<string, any> = { core: { version: "0.1.22" } };
 const values: Record<string, any> = {
   View: class {},
   div: makeElement,
@@ -100,7 +101,7 @@ const values: Record<string, any> = {
   svg: makeElement,
   Popup: { new: makeElement },
   window: () => ({ platform }),
-  updates: () => ({ core: { version: "0.1.22" } }),
+  updates: () => updateState,
   hc: async () => ({ code: 0, stdout: '{"machines":[]}', stderr: "" }),
   exec: async () => {
     if (wslList instanceof Error) throw wslList;
@@ -396,4 +397,26 @@ test("Settings saves Windows as no distro", async () => {
   await settled((cx) => view.selectWsl(null, cx));
   expect(view.person).toEqual({ font: "Geist" });
   expect(JSON.parse(disk.raw!)).toEqual({ font: "Geist" });
+});
+
+test("choosing an update mode writes updates, and auto clears it", async () => {
+  const before = updateState;
+  updateState = {
+    app: { version: "0.1.0", available: null, ready: null, updates: true, downloading: false, error: null },
+    core: { version: "0.1.22", ready: null, managed: null, updating: false, error: null },
+    mode: "auto", off_because: null, checked: null, check_failed: false, checks: true, checking: false,
+  };
+  try {
+    resetDisk('{"font":"Geist"}');
+    const view = new Settings();
+    view.handle = { focus() {} };
+    await view.load();
+    await settled((cx) => view.change((q) => { q.updates = "notify"; }, cx));
+    expect(JSON.parse(disk.raw!)).toEqual({ font: "Geist", updates: "notify" });
+
+    await settled((cx) => view.change((q) => { delete q.updates; }, cx));
+    expect(JSON.parse(disk.raw!)).toEqual({ font: "Geist" });
+  } finally {
+    updateState = before;
+  }
 });

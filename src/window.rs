@@ -1117,6 +1117,9 @@ impl AppWindow {
         if settings_changed {
             let loaded = settings::load_person();
             crate::telemetry::set_setting(settings::telemetry_setting(&loaded));
+            if let Some(mode) = settings::updates_setting(&loaded) {
+                crate::update::set_mode(mode);
+            }
             match loaded {
                 Ok(p) => {
                     self.option_projection_dirty = true;
@@ -4007,10 +4010,21 @@ impl AppWindow {
                 }
                 return;
             }
-            "app.check_updates" => crate::update::check_now(),
+            "app.check_updates" | "app.download_update" => {
+                if crate::update::disabled_by_env() {
+                    return self.fail(tr("window.updates_disabled_by_env", &[]));
+                }
+                let result = if name == "app.check_updates" { crate::update::check_now() } else { crate::update::download() };
+                if let Err(error) = result {
+                    return self.fail(error);
+                }
+            }
             "app.update_core" => {
+                if crate::update::disabled_by_env() {
+                    return self.fail(tr("window.updates_disabled_by_env", &[]));
+                }
                 if crate::update::core().ready.is_none() && crate::update::core().error.is_none() {
-                    return self.fail("herdr-core is up to date");
+                    return self.fail(tr("window.core_up_to_date", &[]));
                 }
                 crate::update::update_core();
             }
@@ -4052,7 +4066,10 @@ impl AppWindow {
             "app.update" | "app.restart" => {
                 let updating = name == "app.update";
                 if updating {
-                    match crate::update::apply() {
+                    if crate::update::disabled_by_env() {
+                        return self.fail(tr("window.updates_disabled_by_env", &[]));
+                    }
+                    match crate::update::apply(crate::update::Apply::Explicit) {
                         Ok(true) => {}
                         Ok(false) => return self.fail(tr("window.no_update_ready", &[])),
                         Err(error) => {
@@ -5627,11 +5644,15 @@ impl AppWindow {
     fn update_label() -> Option<String> {
         let core = crate::update::core();
         let core = core.ready.filter(|_| !core.updating && core.managed.is_none());
-        match (crate::update::ready(), core) {
-            (Some(a), Some(c)) => Some(tr("window.app_and_core_ready", &[("app", &a), ("core", &c)])),
-            (Some(a), None) => Some(tr("window.app_ready_label", &[("version", &a)])),
-            (None, Some(c)) => Some(tr("window.core_ready_label", &[("version", &c)])),
-            (None, None) => None,
+        let ready = crate::update::ready();
+        let available = crate::update::available_for_notification();
+        match (ready, available, core) {
+            (Some(a), _, Some(c)) => Some(tr("window.app_ready_core_available", &[("app", &a), ("core", &c)])),
+            (Some(a), _, None) => Some(tr("window.app_ready_label", &[("version", &a)])),
+            (None, Some(a), Some(c)) => Some(tr("window.app_and_core_available", &[("app", &a), ("core", &c)])),
+            (None, Some(a), None) => Some(tr("window.app_available_label", &[("version", &a)])),
+            (None, None, Some(c)) => Some(tr("window.core_available_label", &[("version", &c)])),
+            (None, None, None) => None,
         }
     }
 

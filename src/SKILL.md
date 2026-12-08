@@ -20,8 +20,9 @@ prints the built-in command list even without an open window. Do not launch bare
 signal or restart the person's app or core. A window closing does not kill
 its terminals.
 
-`app.check_updates` checks for newer releases. Settings reports "Up to date"
-only after a successful check; on failure, check the connection and retry.
+`app.check_updates` checks for newer releases on demand, even when automatic
+checks are off. When Settings → Updates finds a version available, use
+`app.download_update` to stage it and `app.update` to restart into it.
 Package-managed cores are checked but updated through their package manager.
 Dismiss a core update error with its × or `overlay.close {id:"core-update-error"}`;
 it stays dismissed until the error changes or the update recovers.
@@ -196,6 +197,13 @@ those files or the generated guide. The app rewrites them on start.
   it returns the key itself when there is no entry, so a mod keeps working
   with an older Herdr. The built-in keys live in `locales/en-US.json` and
   `locales/zh-CN.json` under the app's folder.
+- `updates` in settings.json (`"auto"`, `"notify"` or `"off"`, default `"auto"`)
+  picks how the app checks for its own updates: automatic checks hourly and
+  installs downloaded updates on quit or restart; notify-only checks hourly
+  and leaves the download and restart to the person; off checks only on
+  Check now or `app.check_updates`. Core updates are always manual. A
+  nonempty `HERDR_APP_NO_UPDATE` other than `0` or `false` overrides the
+  setting.
 - `worktrees.directory` in settings.json sets the shipped New worktree destination,
   e.g. `{"worktrees":{"directory":"~/Developer/worktrees"}}`. Default:
   `~/.herdr/worktrees`; checkouts use `<directory>/<repo>/<branch>` (slashes in

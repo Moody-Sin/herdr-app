@@ -6,7 +6,7 @@
 
 ## 下一步
 
-本轮已修复语言切换崩溃、补齐原生界面遗漏译文并加了守门测试；下一步是提交本轮改动并汇报。
+本轮完成合并上游 0.1.21 基线后的全面复核：确认上游行为未被本地化改动破坏、翻译键集与占位符一致、界面无残留英文，并新增中文渲染守卫测试。下一步是提交本轮改动并汇报。
 
 ## 当前阶段
 
@@ -72,6 +72,28 @@
 - [x] 运行翻译专项与全量构建测试
 - [x] 分析译文原样项、键覆盖、占位符和调用覆盖
 - [x] 确认本轮没有由本地化引起的可修复产品缺陷，并记录上游运行时阻塞
+- **状态：** complete
+
+### 阶段 10：合并上游 0.1.21 基线（更新模式）
+- [x] 刷新 `upstream/master`（`d36da24`），合并上游 5 个新提交
+- [x] 解决 7 个冲突文件：README、settings/main.js、sheet-side、sheet-tabs、workspace-chrome、settings.rs、window.rs
+- [x] 保留上游行为（更新模式、`segmented()` 通用组件、隐藏标签计数），叠加本地 `tr()` 本地化
+- [x] 为上游新增界面文案补 31 条翻译键（设置 › 更新、标签页计数、更新提示条）
+- [x] 翻译 Rust 侧三条会进 toast 的英文错误（更新被禁用、herdr-core 已是最新）
+- [x] 新增端到端渲染测试 `the_updates_settings_render_in_simplified_chinese`
+- [x] 新增 settings.json 写入测试（更新模式落到 `updates` 键）
+- [x] 清理 8 条因上游改版而失效的翻译键
+- [x] 更新 CHANGELOG、lessons.md、src/SKILL.md
+- **状态：** complete
+
+### 阶段 11：本轮审查与守卫加强
+- [x] 确认工作区是未提交的合并结果（`3adf94b` + `upstream/master` 5 个新提交 + 人工冲突解决）
+- [x] 全量测试：Bun 261 通过、Rust 664 通过（kitchen-sink 仍为上游 Windows QuickJS zlib 阻塞）
+- [x] 核对合并冲突：上游行为（更新模式、隐藏标签计数、CADisplayLink、serde_json）均保留，本地只叠 `tr()` 包装
+- [x] 核对翻译：键集一致（英文 934 / 中文 933，差 `english.only`）、占位符一致、无死键、无漏翻英文
+- [x] 用临时端到端扫描（中文 host 渲染全部内置 mod/frame）找出残留英文
+- [x] 新增守卫测试 `the_look_settings_render_in_simplified_chinese`（红绿验证）
+- [x] 更新 lessons.md
 - **状态：** complete
 
 ## 关键问题
