@@ -26,7 +26,7 @@ export const alertsPage = {
           tr("settings.show_notifications", "Show notifications"),
           tr("settings.show_notifications_hint", "Choose where Herdr shows app and agent alerts."),
           this.segmented(t, "st-notifications", [
-            ["in_app", tr("settings.in_app", "In-app"), "in_app"], ["system", tr("settings.system", "System"), "system"],
+            ["in_app", tr("settings.in_app", "In-app"), "in_app"], ["system", tr("settings.notification_system", "System"), "system"],
           ], this.person.notifications ?? "in_app", (value, cx) => this.change((p) => {
             if (value === "in_app") delete p.notifications;
             else p.notifications = value;

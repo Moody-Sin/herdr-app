@@ -1530,7 +1530,7 @@ fn the_look_settings_render_in_simplified_chinese(cx: &mut TestAppContext) {
     let tree = window
         .update(cx, |_, window, cx| session.describe(window, cx).unwrap())
         .expect("the look section must render in Chinese");
-    for label in ["外观模式", "深色", "浅色", "跟随系统", "尺寸与字体", "界面语言", "窗格间距", "侧栏按钮", "空间标记", "帮手"] {
+    for label in ["配色", "深色", "浅色", "跟随系统", "尺寸与字体", "界面语言", "窗格间距", "侧栏按钮", "空间标记", "帮手"] {
         assert!(tree.contains(label), "{label} is missing from the Chinese look section: {tree}");
     }
     for english in ["Appearance", "Pane gaps", "Sidebar button", "Space marks", "Helpers", "Size and fonts", "Language"] {
@@ -1561,6 +1561,36 @@ fn chinese_module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) ->
     })
 }
 
+/// A built-in frame or mod, drawn in Simplified Chinese.
+fn chinese_frame(
+    cx: &mut TestAppContext,
+    staged: &Staged,
+    entry: &str,
+    store: &str,
+    props: Value,
+    setup: Option<&str>,
+) -> String {
+    let mut values = fixture(true, props, updates("current", "current"));
+    values.insert("unavailableLayoutOptions".into(), json!({}));
+    values.insert("checking".into(), json!(true));
+    let calls = Rc::new(RefCell::new(Calls::default()));
+    calls.borrow_mut().shared.insert("layout".into(), json!("main"));
+    let module = chinese_module(values, calls);
+    let policy = Policy::new()
+        .with_storage_path(staged.0.join(store))
+        .with_capabilities(Capabilities::new().storage(true).read_roots([staged.0.clone()]))
+        .with_host_module(module).unwrap();
+    let root = setup.map(|s| staged.wrapper(entry, s)).unwrap_or_else(|| staged.0.join(entry));
+    let window = cx.add_window(|_, _| Empty);
+    let mut session = window.update(cx, |_, window, cx| {
+        DescriptionSession::load(ShellRuntime::new_isolated().unwrap(), root, policy, window, cx).unwrap()
+    }).unwrap();
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| session.describe(window, cx).unwrap())
+        .unwrap_or_else(|e| panic!("{entry} must render in Chinese: {e}"))
+}
+
 /// A section of the settings page, drawn in Simplified Chinese.
 fn chinese_settings_section(
     cx: &mut TestAppContext,
@@ -1570,24 +1600,7 @@ fn chinese_settings_section(
 ) -> String {
     let mut p = props();
     p["section"] = json!(section);
-    let mut values = fixture(true, p, updates("current", "current"));
-    values.insert("unavailableLayoutOptions".into(), json!({}));
-    let calls = Rc::new(RefCell::new(Calls::default()));
-    calls.borrow_mut().shared.insert("layout".into(), json!("main"));
-    let module = chinese_module(values, calls);
-    let policy = Policy::new()
-        .with_storage_path(staged.0.join(store))
-        .with_capabilities(Capabilities::new().storage(true).read_roots([staged.0.clone()]))
-        .with_host_module(module).unwrap();
-    let root = staged.0.join("frame/settings");
-    let window = cx.add_window(|_, _| Empty);
-    let mut session = window.update(cx, |_, window, cx| {
-        DescriptionSession::load(ShellRuntime::new_isolated().unwrap(), root, policy, window, cx).unwrap()
-    }).unwrap();
-    cx.run_until_parked();
-    window
-        .update(cx, |_, window, cx| session.describe(window, cx).unwrap())
-        .unwrap_or_else(|e| panic!("the {section} section must render in Chinese: {e}"))
+    chinese_frame(cx, staged, "frame/settings", store, p, None)
 }
 
 /// The alerts section in Simplified Chinese: the sound and notification
@@ -1600,6 +1613,9 @@ fn the_alerts_settings_render_in_simplified_chinese(cx: &mut TestAppContext) {
     for label in ["声音", "播放声音", "Agent 需要你", "Agent 已完成", "通知", "通知显示位置", "应用内", "系统", "发送测试通知"] {
         assert!(tree.contains(label), "{label} is missing from the Chinese alerts section: {tree}");
     }
+    // "系统" is a substring of "跟随系统": the notification place must be the
+    // word on its own, not the colour mode's label.
+    assert!(!tree.contains("跟随系统"), "the notification place shows the colour mode's label: {tree}");
     for english in ["Sounds", "Play sounds", "Notifications", "Show notifications", "In-app", "Send a test notification"] {
         assert!(!tree.contains(english), "{english} is still English: {tree}");
     }
@@ -1616,6 +1632,49 @@ fn the_privacy_settings_render_in_simplified_chinese(cx: &mut TestAppContext) {
     }
     for english in ["Usage data", "Share anonymous usage data", "What we send"] {
         assert!(!tree.contains(english), "{english} is still English: {tree}");
+    }
+}
+
+/// The welcome page in Simplified Chinese: the appearance picker shows the
+/// translated names, not the keys it looks them up by.
+#[gpui::test]
+fn the_welcome_page_renders_in_simplified_chinese(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let tree = chinese_frame(cx, &staged, "frame/welcome", "store-zh-welcome.json", props(), Some("this.page = 1;"));
+    for label in ["跟随系统", "浅色", "深色", "尺寸", "配色"] {
+        assert!(tree.contains(label), "{label} is missing from the Chinese welcome page: {tree}");
+    }
+    // A key shown as a label: the picker looks its names up by key.
+    for key in ["settings.system", "settings.light", "settings.dark"] {
+        assert!(!tree.contains(key), "{key} is shown as a label: {tree}");
+    }
+}
+
+/// The command palette in Simplified Chinese: a placeholder in a translation
+/// is filled in, not shown.
+#[gpui::test]
+fn the_palette_renders_in_simplified_chinese(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let tree = chinese_frame(cx, &staged, "frame/palette", "store-zh-palette.json", props(), Some("this.query = 'no-such-command';"));
+    assert!(tree.contains("没有匹配"), "the empty result is not Chinese: {tree}");
+    assert!(!tree.contains("{query}"), "a placeholder is shown as it is: {tree}");
+    assert!(!tree.contains("Nothing matches"), "the empty result is still English: {tree}");
+}
+
+/// The sidebar in Simplified Chinese: its own labels follow the language.
+#[gpui::test]
+fn the_sidebar_renders_in_simplified_chinese(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    for (props, expected) in [
+        (json!({"part":"foot"}), "这台电脑"),
+        (json!({"menu":"machines"}), "管理设备"),
+    ] {
+        let tree = chinese_frame(cx, &staged, "mods/sheet-side", &format!("store-zh-side-{}.json", expected), props, None);
+        assert!(tree.contains(expected), "{expected} is missing from the Chinese sidebar: {tree}");
+        assert!(!tree.contains("This computer"), "the sidebar still shows English: {tree}");
     }
 }
 

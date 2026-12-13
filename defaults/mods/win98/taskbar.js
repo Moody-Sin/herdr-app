@@ -436,7 +436,7 @@ export default class Taskbar {
           .id(`tray-${a.address}`)
           .relative()
           .flex_none()
-          .tooltip(`${a.program?.name ?? a.app ?? "Agent"}: ${a.status} - ${a.space_name} \\ ${a.tab_name}`)
+          .tooltip(`${a.program?.name ?? a.app ?? "Agent"}: ${a.status === "working" ? tr("common.working", "working") : a.status === "blocked" ? tr("common.needs_you", "needs you") : a.status === "done" ? tr("common.finished", "finished") : a.status === "idle" ? tr("common.idle", "idle") : a.status} - ${a.space_name} \\ ${a.tab_name}`)
           .on_click(() => run("agent.focus", { terminal: a.address }))
           .child(programIcon(u, a.program, 16))
           .when(Boolean(badge), (el) =>

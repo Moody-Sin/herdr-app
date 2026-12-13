@@ -192,6 +192,16 @@ export const herdPage = {
     const busy = this.machineBusy[m.name];
     const edit = this.machineEdit?.machine === m.name ? this.machineEdit : null;
     const state = String(m.state ?? "unknown").replace(/[_-]/g, " ");
+    const stateLabel = {
+      connected: tr("settings.connected", "Connected"),
+      online: tr("herd.online", "Online"),
+      connecting: tr("spaces.state_connecting", "connecting"),
+      reconnecting: tr("spaces.state_reconnecting", "reconnecting"),
+      needs_update: tr("spaces.state_needs_update", "needs update"),
+      needs_login: tr("common.needs_login_state", "needs a login"),
+      asleep: tr("spaces.state_asleep", "asleep"),
+      unavailable: tr("spaces.state_unavailable", "unavailable"),
+    }[m.state] ?? state;
     const color = ["connected", "online"].includes(m.state) ? t.ansi2 : ["connecting", "reconnecting"].includes(m.state) ? t.working : t.blocked;
     const result = this.machineResults[m.name];
     const members = herdEnabled() ? this.herd?.members ?? [] : [];
@@ -230,7 +240,7 @@ export const herdPage = {
           .child(h_flex().gap(6).items_center()
             .child(div().text_size(13.5).font_medium().text_color(t.foreground).child(m.name))
             .child(this.pill(t, "SSH")))
-          .child(div().text_size(12).line_height("17px").text_color(t.muted).child(`${m.target ?? ""}${shadow ? " · " + tr("herd.also_in_herd", "Also in your herd") : ""} · ${state} · ${m.version ? `hc ${m.version}` : tr("settings.hc_version_unknown", "hc version unknown")}`)))
+          .child(div().text_size(12).line_height("17px").text_color(t.muted).child(`${m.target ?? ""}${shadow ? " · " + tr("herd.also_in_herd", "Also in your herd") : ""} · ${stateLabel} · ${m.version ? `hc ${m.version}` : tr("settings.hc_version_unknown", "hc version unknown")}`)))
         .when(m.keeps_running_after_logout === false, el => el.child(div().id(`st-m-logout-${m.name}`)
           .text_color(t.danger).cursor_pointer().tooltip(tr("settings.disconnect_hint", "Agents stop when you disconnect. Click for the fix."))
           .on_click(() => this.openMachineAdd("ssh")).child("⚠")))
