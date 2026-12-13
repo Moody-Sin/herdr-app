@@ -269,7 +269,7 @@ export default class Taskbar {
         label: tr("win98.settings", "S&ettings"),
         icon: "settings",
         sub: [
-          { label: "&Control Panel", icon: "control", act: { run: ["app.settings", {}] } },
+          { label: "win98.control_panel_menu", icon: "control", act: { run: ["app.settings", {}] } },
           { label: "&Display...", icon: "display", act: { dialog: { kind: "display" } } },
           { label: "&Layouts", icon: "programs", sub: layoutItems },
           { label: "&Taskbar & Start Menu...", icon: "taskbar", act: { dialog: { kind: "display" } } },
@@ -280,7 +280,7 @@ export default class Taskbar {
         icon: "find",
         sub: [
           { label: "&Commands...", icon: "find", act: { run: ["app.palette", {}] } },
-          { label: "&Agents...", icon: "find", act: { dialog: { kind: "taskman" } } },
+          { label: "win98.agents_menu", icon: "find", act: { dialog: { kind: "taskman" } } },
         ],
       },
       { label: "&Help", icon: "help", act: { run: ["app.help", {}] } },

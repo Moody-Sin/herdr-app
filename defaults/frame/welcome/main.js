@@ -362,6 +362,22 @@ export default class Welcome extends View {
       .child(div().w(8).h(8).rounded(4).bg(ok ? t.ansi2 : t.dim));
   }
 
+  // A machine's state, in the person's language: the core reports an
+  // identifier, not text.
+  stateLabel(state) {
+    return {
+      asleep: tr("spaces.state_asleep", "asleep"),
+      connecting: tr("spaces.state_connecting", "connecting"),
+      needs_login: tr("common.needs_login_state", "needs a login"),
+      needs_update: tr("spaces.state_needs_update", "needs update"),
+      offline: tr("spaces.state_offline", "offline"),
+      online: tr("spaces.state_online", "online"),
+      reconnecting: tr("spaces.state_reconnecting", "reconnecting"),
+      unavailable: tr("spaces.state_unavailable", "unavailable"),
+      unreachable: tr("spaces.state_unreachable", "unreachable"),
+    }[state] ?? tr("spaces.state_unknown", "unknown");
+  }
+
   pageTwo(t) {
     const herd = Boolean(shared("herd.enabled"));
     return v_flex()
@@ -378,7 +394,7 @@ export default class Welcome extends View {
           .overflow_hidden()
           .child(this.machineRow(t, "monitor", tr("welcome.this_computer", "This computer"), tr("welcome.here", "here"), true))
           .children(this.machines.map((m) => v_flex()
-            .child(this.machineRow(t, "server", m.name, m.state === "connected" ? tr("welcome.connected", "connected") : (m.state ?? "offline").replace(/_/g, " "), m.state === "connected"))
+            .child(this.machineRow(t, "server", m.name, m.state === "connected" ? tr("welcome.connected", "connected") : this.stateLabel(m.state), m.state === "connected"))
             .when(m.state === "needs_login", el => el.child(v_flex().p(12).gap(6)
               .child(div().text_size(12).text_color(t.blocked).child(tr("welcome.needs_login", "needs a login: run")))
               .child(this.copyLine(t, `hc machine login ${m.name}`, `w-login-copy-${m.name}`))))))

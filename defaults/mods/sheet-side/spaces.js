@@ -14,14 +14,20 @@ const tr = (key, fallback, args) => {
 
 const STATE_KEYS = {
   asleep: ["spaces.state_asleep", "asleep"],
+  connected: ["welcome.connected", "connected"],
   connecting: ["spaces.state_connecting", "connecting"],
+  needs_login: ["common.needs_login_state", "needs a login"],
   needs_update: ["spaces.state_needs_update", "needs update"],
+  offline: ["spaces.state_offline", "offline"],
+  online: ["spaces.state_online", "online"],
+  reconnecting: ["spaces.state_reconnecting", "reconnecting"],
   unavailable: ["spaces.state_unavailable", "unavailable"],
+  unreachable: ["spaces.state_unreachable", "unreachable"],
 };
 const stateLabel = (state) => {
   const key = state ?? "asleep";
   const entry = STATE_KEYS[key];
-  return entry ? tr(entry[0], entry[1]) : key.replace(/_/g, " ");
+  return entry ? tr(entry[0], entry[1]) : tr("spaces.state_unknown", "unknown");
 };
 
 // Where a space is now: its first terminal's live folder, else where it was made.

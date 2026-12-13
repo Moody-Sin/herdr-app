@@ -186,7 +186,6 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun run test:scripts
-          bun test scripts/locales.test.ts scripts/locale-coverage.test.ts scripts/win98-locales.test.ts
       - name: Check documentation
         if: matrix.platform == 'linux-x86_64'
         run: |

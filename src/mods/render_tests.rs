@@ -1678,6 +1678,17 @@ fn the_sidebar_renders_in_simplified_chinese(cx: &mut TestAppContext) {
     }
 }
 
+/// A machine's state is an identifier the core reports, not text: shown as
+/// it is, it stays English in another language.
+#[gpui::test]
+fn a_machine_state_is_shown_in_chinese_not_as_its_identifier(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let tree = chinese_frame(cx, &staged, "mods/spaces", "store-zh-state.json", props(), None);
+    assert!(tree.contains("在线"), "the machine's state must be in Chinese: {tree}");
+    assert!(!tree.contains("text \"online\""), "the machine's state still shows its identifier: {tree}");
+}
+
 #[gpui::test]
 fn option_key_settings_are_only_shown_on_macos(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);

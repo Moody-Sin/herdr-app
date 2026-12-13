@@ -63,6 +63,18 @@ function keyOf(text) {
 }
 
 /**
+ * The locale key of a label whose English text is its own key.
+ *
+ * Two labels can share their words and differ only in their access key
+ * (`Agents` and `&Agents...`): `keyOf` would send both to one key and the
+ * second would lose its underline. Such a label names its key.
+ */
+function keyOfOwn(text) {
+  const own = String(text ?? "").match(/^win98\.[a-z0-9_]+$/);
+  return own ? own[0] : keyOf(text);
+}
+
+/**
  * A label in the Win98 font. `&File` underlines the F (its access key).
  * A language that writes its access key the Chinese way, `文件(&F)`, gets the
  * F underlined and the parentheses kept.
@@ -71,7 +83,7 @@ function keyOf(text) {
  */
 export function label(text, o = {}) {
   const raw = String(text ?? "");
-  const s = o.raw ? raw : tr(keyOf(raw), raw);
+  const s = o.raw ? raw : tr(keyOfOwn(raw), raw);
 
   const el = o.noAccess ? div().child(s) : accessKey(s);
   if (o.bold) el.font_weight(700);

@@ -684,7 +684,7 @@
   "win98.settings": "S&ettings",
   "win98.show_the_office_assistant": "Show the &Office Assistant",
   "win98.show_this_screen_each_time_herdr_98_starts": "&Show this screen each time Herdr 98 starts",
-  "win98.shut_down": "Sh&ut down",
+  "win98.shut_down": "Sh&ut Down",
   "win98.shut_down_menu": "Sh&ut Down...",
   "win98.shutdown_question": "What do you want the computer to do?",
   "win98.shutting_down": "Herdr is shutting down...",
@@ -1056,5 +1056,11 @@
   "window.option_binds_visibility": "{id} visibility is set by a layout option in Settings › Look",
   "window.option_binds_size": "{id} size is set by a layout option in Settings › Look",
   "window.layout_edit_not_allowed": "Only supported click/look fields can change on Herdr's own layouts: clone one for other changes",
-  "window.not_a_shipped_layout": "{name} isn't a layout Herdr ships"
+  "window.not_a_shipped_layout": "{name} isn't a layout Herdr ships",
+  "spaces.state_offline": "offline",
+  "spaces.state_unreachable": "unreachable",
+  "spaces.state_unknown": "unknown",
+  "spaces.state_online": "online",
+  "win98.agents_menu": "&Agents...",
+  "win98.control_panel_menu": "&Control Panel"
 }

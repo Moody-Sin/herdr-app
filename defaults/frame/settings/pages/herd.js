@@ -191,7 +191,6 @@ export const herdPage = {
   machineRow(t, m, localVersion) {
     const busy = this.machineBusy[m.name];
     const edit = this.machineEdit?.machine === m.name ? this.machineEdit : null;
-    const state = String(m.state ?? "unknown").replace(/[_-]/g, " ");
     const stateLabel = {
       connected: tr("settings.connected", "Connected"),
       online: tr("herd.online", "Online"),
@@ -201,7 +200,9 @@ export const herdPage = {
       needs_login: tr("common.needs_login_state", "needs a login"),
       asleep: tr("spaces.state_asleep", "asleep"),
       unavailable: tr("spaces.state_unavailable", "unavailable"),
-    }[m.state] ?? state;
+      offline: tr("spaces.state_offline", "offline"),
+      unreachable: tr("spaces.state_unreachable", "unreachable"),
+    }[m.state] ?? tr("spaces.state_unknown", "unknown");
     const color = ["connected", "online"].includes(m.state) ? t.ansi2 : ["connecting", "reconnecting"].includes(m.state) ? t.working : t.blocked;
     const result = this.machineResults[m.name];
     const members = herdEnabled() ? this.herd?.members ?? [] : [];

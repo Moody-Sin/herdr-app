@@ -91,6 +91,27 @@ pub(crate) fn tr(key: &str, args: &[(&str, &str)]) -> String {
     crate::i18n::text(crate::i18n::current_locale(), key, &args)
 }
 
+/// A machine's state, in the person's language.
+///
+/// The state is an identifier the core reports (`asleep`, `needs_login`),
+/// not text: showing it as it is leaves English in another language.
+fn machine_state(state: &str) -> String {
+    let key = match state {
+        "connected" => "welcome.connected",
+        "online" => "spaces.state_online",
+        "connecting" => "spaces.state_connecting",
+        "reconnecting" => "spaces.state_reconnecting",
+        "needs_update" => "spaces.state_needs_update",
+        "needs_login" => "common.needs_login_state",
+        "asleep" => "spaces.state_asleep",
+        "offline" => "spaces.state_offline",
+        "unreachable" => "spaces.state_unreachable",
+        "unavailable" => "spaces.state_unavailable",
+        _ => "spaces.state_unknown",
+    };
+    tr(key, &[])
+}
+
 /// A layout's theme after picking `name`: it takes the half of its own
 /// lightness; the other half stays (a single theme of the other lightness
 /// becomes that half).
@@ -622,6 +643,9 @@ pub struct AppWindow {
     window_active: bool,
     /// The system's appearance; a layout with a light and a dark theme follows it.
     system_dark: bool,
+    /// The language the menu bar was built in (macOS).
+    #[cfg(target_os = "macos")]
+    menu_locale: &'static str,
     /// The OS tells us when files change (`files.rs`); else the disk is polled.
     file_events: Option<crate::files::FileEvents>,
     polls: u64,
@@ -745,6 +769,8 @@ impl AppWindow {
             pane_history: Vec::new(),
             window_active: true,
             system_dark: is_dark(window.appearance()),
+            #[cfg(target_os = "macos")]
+            menu_locale: crate::i18n::current_locale(),
             file_events,
             polls: 0,
             update_ready: None,
@@ -1172,6 +1198,13 @@ impl AppWindow {
             mods::apply_theme(cx);
             self.refresh_mods(cx);
             window.refresh();
+        }
+        // The menu bar is built in the language of the moment: a change of it
+        // (Settings › Look) has to rebuild the bar.
+        #[cfg(target_os = "macos")]
+        if crate::i18n::current_locale() != self.menu_locale {
+            self.menu_locale = crate::i18n::current_locale();
+            crate::macos::refresh_menus(cx);
         }
     }
 
@@ -2509,7 +2542,7 @@ impl AppWindow {
                 let reason = (state != "connected").then(|| machine["why"].as_str().map(str::to_owned).unwrap_or_else(|| match state {
                     "needs_update" => tr("window.machine_needs_update", &[("name", name)]),
                     "needs_login" => tr("window.machine_needs_login", &[("name", name)]),
-                    _ => tr("window.machine_state", &[("name", name), ("state", state)]),
+                    _ => tr("window.machine_state", &[("name", name), ("state", &machine_state(state))]),
                 }));
                 let slot = self.documents.entry(name.to_owned()).or_default();
                 slot.connection(state == "connected", machine["since_ms"].as_u64(), reason);
@@ -7159,6 +7192,18 @@ mod tests {
             assert_eq!(String::from_utf8(out.stdout).unwrap(), format!("[{task}]\n[]\nshell:-i\n"));
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A machine's state is an identifier the core reports, not text: shown
+    /// as it is, it stays English in another language.
+    #[test]
+    fn a_machine_state_is_shown_in_the_chosen_language() {
+        let _guard = crate::i18n::LanguageGuard::set("zh-CN");
+        assert_eq!(super::machine_state("asleep"), "休眠");
+        assert_eq!(super::machine_state("needs_login"), "需要登录");
+        assert_eq!(super::machine_state("offline"), "离线");
+        // A state nobody knows yet still reads as text, not as an identifier.
+        assert_eq!(super::machine_state("brand_new"), "未知");
     }
 
     #[test]

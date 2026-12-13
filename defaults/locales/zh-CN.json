@@ -1055,5 +1055,11 @@
   "window.option_binds_visibility": "{id} 的显示方式由「设置 › 外观」里的布局选项决定",
   "window.option_binds_size": "{id} 的尺寸由「设置 › 外观」里的布局选项决定",
   "window.layout_edit_not_allowed": "Herdr 内置布局只能改动受支持的点击与外观字段：其他改动请先复制一份",
-  "window.not_a_shipped_layout": "{name} 不是 Herdr 内置的布局"
+  "window.not_a_shipped_layout": "{name} 不是 Herdr 内置的布局",
+  "spaces.state_offline": "离线",
+  "spaces.state_unreachable": "无法连接",
+  "spaces.state_unknown": "未知",
+  "spaces.state_online": "在线",
+  "win98.agents_menu": "Agent(&A)…",
+  "win98.control_panel_menu": "控制面板(&C)"
 }

@@ -39,3 +39,8 @@
 - 漏翻扫描里「占位符开头的整句」也会漏。门槛是「首字母大写 + 至少两个词 + 不含 `/ \ _ { }`」时，`{id:?} visibility is set by a layout option in Settings → Look` 因为含 `{` 被当成占位符跳过了。扫描要另外匹配「以 `{名字}` 或 `{名字:?}` 开头、后面跟着大写词的整句」。
 - 文档检查器会把命令行示例里的 `herdr-app` 当成应用二进制：`cargo test -p herdr-app <filter>` 里的 `-p herdr-app` 会被误认成调用应用，于是报「unknown command or flag: <filter>」。写文档里的 cargo 命令时用 `--package=herdr-app`，中间没有空格，检查器就不会误判。
 - Windows 上 `git config core.autocrlf` 为 true，`docs/commands.md` 在工作区是 CRLF，`bun scripts/docs.ts check` 会误报生成页过期；`just docs-check` 只在 Linux 上跑。仓库里的文件存的是 LF，改 `core.autocrlf` 前后 `docs.ts check` 的结果不同，别把它当成真的过期。
+- 后端给的状态（设备状态、Agent 状态）是标识符，不是文案：把它插值到界面上就会露出英文（`asleep` / `offline` / `needs_login`）。状态要走翻译键，查不到就退回「未知」，不要退回标识符。
+- 一个翻译键只能对应一段英文原文。Win98 的 `&Control Panel` 与 `Control Panel` 归一后是同一个键，第二条就丢了 `&`（下划线与 Alt 快捷键）和原文。Win98 的标签可以自己写键名（`kit.js` 的 `keyOfOwn`），把英文原文放回 locale 里。
+- 门禁要查「字面量与 locale 条目是否一致」，不只查「键在不在」：键在、但 locale 里的英文与源码里的字面量不同，界面显示的就是 locale 那一份，原文的访问键与省略号都丢了。
+- macOS 的菜单栏是在语言切换前建的：`apply_look` 发布了新 locale，菜单栏不会自己重建。窗口要记住菜单栏用的语言，变了就重建。
+- 上游把 Bun 测试列表放在 `package.json` 的 `test:scripts`，CI 与 justfile 都调它。别在 justfile 里另内联一份、又在 CI 里补跑——三处列表迟早不同步。新增测试文件只改 `package.json` 一处。

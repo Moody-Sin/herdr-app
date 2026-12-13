@@ -47,6 +47,33 @@ test("every other built-in key is named by the app", () => {
   expect(unused).toEqual([]);
 });
 
+test("a machine's state is never shown as its identifier", () => {
+  // The core reports a state as an identifier (`asleep`, `needs_login`).
+  // Put on the screen as it is, it stays English in another language: the
+  // state has to go through a key.
+  const states = ["asleep", "connecting", "needs_login", "needs_update", "offline", "online", "reconnecting", "unavailable", "unreachable"];
+  const leftover: string[] = [];
+  for (const file of files) {
+    if (!file.name.endsWith(".js")) continue;
+    for (const [index, line] of file.content.split(/\r?\n/).entries()) {
+      // The state read out of the machine list and put on the screen.
+      if (!/\bstate\b/.test(line)) continue;
+      if (!/\.(?:child|tooltip|text|label)\(/.test(line)) continue;
+      // The state itself, not a comparison with it.
+      const shown = line
+        .replace(/\.state\s*(?:===|!==)\s*["'`][^"'`]*["'`]/g, "")
+        .replace(/["'`][^"'`]*["'`]\s*(?:===|!==)\s*\.state\b/g, "");
+      // The state put on the screen: an identifier, not text.
+      if (!/\bstate\b/.test(shown)) continue;
+      for (const state of states) {
+        if (!new RegExp(`["'\`]${state}["'\`]`).test(shown)) continue;
+        leftover.push(`${file.name}:${index + 1}: ${state}`);
+      }
+    }
+  }
+  expect(leftover).toEqual([]);
+});
+
 test("the fallback text in the code is the English text", () => {
   // A fallback that drifts from en-US shows one language while the app is in
   // another: the key is missing in one language and the other shows its own.
