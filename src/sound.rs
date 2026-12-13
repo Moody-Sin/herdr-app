@@ -83,7 +83,7 @@ fn play_file(path: &Path) -> Result<(), String> {
         let wide: Vec<u16> = cmd.encode_utf16().chain([0]).collect();
         match unsafe { mciSendStringW(wide.as_ptr(), std::ptr::null_mut(), 0, std::ptr::null_mut()) } {
             0 => Ok(()),
-            code => Err(format!("MCI error {code}")),
+            code => Err(crate::window::tr("sound.mci_error", &[("code", &code.to_string())])),
         }
     };
     mci(format!("open \"{}\" type mpegvideo alias {alias}", path.display()))?;

@@ -18,7 +18,7 @@ pub(crate) fn resolve_target(path: &Path) -> std::io::Result<PathBuf> {
             Err(e) => return Err(e),
         }
     }
-    Err(std::io::Error::other("Too many symlinks"))
+    Err(std::io::Error::other(crate::window::tr("files.too_many_symlinks", &[])))
 }
 
 pub fn write_atomic(path: &Path, body: impl AsRef<[u8]>) -> std::io::Result<()> {

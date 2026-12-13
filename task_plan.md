@@ -1,75 +1,92 @@
-# 任务计划：上游差异复核与中文翻译质量修复
+# 任务计划：上游差异复核 + 简体中文翻译修复（第二轮独立复核）
 
 ## 目标
 
-检查本地分支与上游最新 `master` 的差异，检查本地修改是否造成破坏，
-检查并修复简体中文翻译的质量与缺失。
+独立复核本地分支与上游 `master` 的差异，检查本地改动是否造成行为破坏，
+检查简体中文翻译的质量与缺失，全部修复。
 
 ## 当前状态
 
-本轮完成。上游无新提交（本地已含最新基线 `3b155aa`）。修复 3 个破坏性 Bug、
-补齐 12 处漏翻译、修正 9 条译文，新增 3 个中文渲染守门测试。
-全量测试通过（Bun 280 / Rust 683）。
+完成。上游无新提交（本地领先 34）。基线：Bun 290 通过、Rust 686 通过
+（`kitchen_sink` 的 zlib 失败为上游 Windows QuickJS 限制，`git stash` 对照确认）。
 
 ## 各阶段
 
 ### 阶段 1：上游差异复核
-- [x] `git fetch upstream`，确认上游 `3b155aa` 无新提交，本地领先 33 个提交
-- [x] `git diff --stat upstream/master..master`：103 文件，+5373 / −1112
-- [x] 逐目录审阅差异：`src/`、`crates/`、`defaults/`、`scripts/`、`api/`、`tests/`
+- [x] `git fetch upstream`，上游 `3b155aa` 无新提交，本地领先 34
+- [x] 审阅 `git diff upstream/master..master`（103 文件，+5153 / −1118）
 - [x] 确认上游行为未被本地化破坏
 - **状态：** complete
 
 ### 阶段 2：基线测试
-- [x] Bun 全量：280 通过 / 0 失败
-- [x] Rust `herdr-app`：679 通过 / 1 失败 / 2 忽略
-- [x] 定位 `mods_post_system_notifications` 为并行调度竞争（单独重跑通过）
-- [x] `kitchen_sink` 为上游 Windows QuickJS zlib 限制（`git stash` 对照确认）
+- [x] Bun 全量：290 通过 / 0 失败
+- [x] Rust `herdr-app --bins`：683 通过 / 0 失败 / 2 忽略
+- [x] `kitchen_sink` 失败为上游 Windows QuickJS zlib 限制（`git stash` 对照确认）
 - **状态：** complete
 
 ### 阶段 3：翻译质量与缺失审查
-- [x] 键集一致性、占位符一致性、死键检查（既有门禁）
-- [x] 扫描所有内置 JS 的「上屏点」找漏翻英文
-- [x] 扫描 Rust 侧的「上屏点」（既有门禁）
-- [x] 逐条比对同英文不同译文的键
-- [x] 复核 Win98 访问键在中文里的保留
+- [x] 键集一致性、占位符一致性、死键检查（既有门禁，全过）
+- [x] Rust 侧「上屏点」全量扫描（独立写扫描器）
+- [x] JS 侧「上屏点」全量扫描（独立写扫描器）
+- [x] 同英文不同译文的键逐条比对
+- [x] 术语一致性核对（Terminal/Space/Tab/Pane/Layout/Mod/Search/Close…）
+- [x] API 兼容性基线（`api/` vs `api/released/`）
 - **状态：** complete
 
 ### 阶段 4：修复
-- [x] Bug 1：`settings.system` 一键两义 → 新增 `settings.notification_system`
-- [x] Bug 2：欢迎页外观选择器显示键名 → `APPEARANCES` 加英文回落并翻译
-- [x] 补 12 处漏翻译（侧栏、空间列表、设置设备页、Herdr 98 托盘）
-- [x] 修正 9 条译文（「已发布」→「可用」、「外观模式」→「配色」等）
-- [x] 统一 `tr("key", "English")` 形式（欢迎页 45 处）
+- [x] **Bug A1（破坏性）**：界面语言存在 `thread_local!` 里 → 后台线程永远用默认语言。
+      改为进程级 `RwLock`（`i18n::current_locale()`），`settings::set()` 与启动时发布。
+- [x] **Bug B1**：字体选择器 `Default (${def})` 硬编码英文 → `settings.font_default`
+- [x] **漏翻 C1**：终端查找栏（`.placeholder("Find in terminal")`、`"Searching…"`、`"No matches"`、`"N matches"`）
+- [x] **漏翻 C2**：`control.rs` 反馈草稿提示（`eprintln!`）
+- [x] **漏翻 C3**：`persist.rs` "Too many symlinks"
+- [x] **漏翻 C4**：`terminal.rs` "the pasted image"
+- [x] **漏翻 C5**：`wsl.rs` "Cannot convert {path} for WSL"
+- [x] **漏翻 C6**：`sound.rs` "MCI error {code}"
 - **状态：** complete
 
 ### 阶段 5：守门加强
-- [x] `the_welcome_page_renders_in_simplified_chinese`（红绿验证）
-- [x] `the_palette_renders_in_simplified_chinese`
-- [x] `the_sidebar_renders_in_simplified_chinese`
-- [x] 提醒页断言补「不能出现『跟随系统』」
+- [x] `i18n::tests::the_language_is_the_same_on_every_thread`（红绿验证）
+- [x] `mod_files::tests::a_write_that_fails_on_another_thread_speaks_the_chosen_language`
+      （红绿验证：回退修复后确实变红）
+- [x] Rust 侧漏翻扫描加严：加入 `.placeholder(`、`eprintln!`、`Err(`、`ok_or(`、
+      `Error::other(`；跳过 `#[cfg(test)] mod tests` 块；词数门槛 3 → 2
 - **状态：** complete
 
 ### 阶段 6：验证与交付
-- [x] Bun 全量 280 通过 / 0 失败
-- [x] Rust `herdr-app` 683 通过 / 0 失败 / 2 忽略
-- [x] Rust `herdr-shell` 707 通过 / 19 失败（与基线 20 失败同一批，Windows 环境限制）
-- [x] `git diff --check` 无空白错误
-- [x] 更新 CHANGELOG、lessons.md、findings.md
+- [x] Bun 全量：290 通过 / 0 失败
+- [x] Rust 全量：686 通过 / 0 失败 / 2 忽略（比基线 +3）
+- [x] `api_lock`：基线与生成物一致
+- [x] `CHANGELOG.md` 已更新
+- [x] `lessons.md` 已记录 4 条经验
+- [x] `findings.md` / `progress.md` 已更新
 - **状态：** complete
 
-## 关键问题
+## 关键决策
 
-1. 上游最新改动是否与中文分支存在会改变行为的冲突 → 无新提交，无冲突。
-2. 本地化是否误改了命令、配置键、文件格式或 mod API → 没有。
-3. 新增界面文案、占位符和翻译回退是否完整且质量可接受 → 修了 3 个 Bug、9 条译文。
+### A1 修法：语言是进程级状态，不放在 `thread_local!` 里
 
-## 已做决策
+`src/settings.rs` 的 `CURRENT` 是 `thread_local!`。后台线程（写文件、WSL 路径转换、
+发送反馈的线程）调 `settings::get()` 拿到的是 `Settings::default()`，语言是系统默认
+而不是用户选的，于是这些失败提示永远显示英文。
 
-| 决策 | 理由 |
-|------|------|
-| 同一段英文在不同语境下分成不同的翻译键 | 一个键只能有一个意思，否则中文界面会自相矛盾 |
-| 欢迎页把英文回落写进选项数组 | 键名不是文案；回落让旧版 Herdr 也能显示英文 |
-| 「可用」而不是「已发布」 | 更新页那行旁边是「下载」按钮，说「已发布」不对 |
-| 不动 `defaults/mods/win98/` 的菜单标签 | `kit.js` 的 `label()` 按英文原文查键，已自动翻译 |
-| 不提交、不推送 | 用户要求检查和修复，未授权外部发布 |
+界面语言是**整个应用**的一个设置，不是某个线程的。改为 `src/i18n.rs` 里的
+`static CURRENT: RwLock<&'static str>`：
+- `i18n::current_locale()`：任何线程都能读到当前语言
+- `i18n::set_locale(Option<&str>)`：`settings::set()` 时发布；启动时（`main.rs`）
+  也发布一次，让命令行与安装向导也说这门语言
+
+`src/feedback.rs` 的 `tr_in(locale, key)` 保留：它按**请求发出时**的语言回复，
+即使用户在请求路上改了语言。
+
+### B1 修法：字体选择器
+
+`defaults/frame/settings/pages/look.js` 的 `Default (${def})` 是模板字符串，
+既不是字面量也不是键，所以两套门禁都扫不到。改为
+`tr("settings.font_default", "Default ({font})", { font: def })`。
+
+### 未采纳：改 `settings.appearance` 的分组标题
+
+`settings.appearance`（英文 "Appearance"，中文「配色」）是设置 › 外观 里的分组标题，
+下面装的是「配色模式」这一项。中文读成「配色 › 配色模式」略同义反复，但侧栏那一项
+已译作「外观」，两个「外观」反而更混淆。保留现状（`配色`），改动收益不抵歧义。

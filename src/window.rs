@@ -82,9 +82,13 @@ fn is_dark(a: gpui::WindowAppearance) -> bool {
 }
 
 /// The current language's built-in text, with named `{placeholders}` filled in.
+///
+/// The language is one setting for the whole app, so this reads the same
+/// locale on every thread: work that leaves the window thread (a file write,
+/// a WSL call) still shows the person's language.
 pub(crate) fn tr(key: &str, args: &[(&str, &str)]) -> String {
     let args = args.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
-    crate::i18n::text(&settings::get().locale, key, &args)
+    crate::i18n::text(crate::i18n::current_locale(), key, &args)
 }
 
 /// A layout's theme after picking `name`: it takes the half of its own

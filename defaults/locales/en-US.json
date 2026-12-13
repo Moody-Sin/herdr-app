@@ -1042,5 +1042,15 @@
   "welcome.add_machine_herd": "Set up your herd or add a machine",
   "palette.app.test_notification": "Send a test notification",
   "alert.test_title": "Herdr can reach you here",
-  "alert.test_body": "System notifications from Herdr look like this."
+  "alert.test_body": "System notifications from Herdr look like this.",
+  "settings.font_default": "Default ({font})",
+  "sound.mci_error": "MCI error {code}",
+  "terminal.search_placeholder": "Find in terminal",
+  "terminal.searching": "Searching…",
+  "terminal.search_no_matches": "No matches",
+  "terminal.search_matches": "{count} matches",
+  "terminal.pasted_image": "the pasted image",
+  "control.feedback_needs_window": "Herdr must be open to review and send this feedback. Nothing was sent; core version and layout will reflect the open window.",
+  "files.too_many_symlinks": "Too many symlinks",
+  "wsl.cannot_convert_path": "Cannot convert {path} for WSL: {reason}"
 }

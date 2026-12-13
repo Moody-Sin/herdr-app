@@ -35,7 +35,7 @@ pub fn refresh_menus(cx: &mut App) {
 
 /// The app's built-in text in the current language.
 fn tr(key: &str) -> String {
-    crate::i18n::text(&crate::settings::get().locale, key, &BTreeMap::new())
+    crate::i18n::text(crate::i18n::current_locale(), key, &BTreeMap::new())
 }
 
 /// An item that runs a command as keys.json names it (`pane.split:right`).

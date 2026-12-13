@@ -628,10 +628,8 @@ fn convert_path_uncached(path: &str, distro: &str, direction: &str) -> Result<St
     cmd.args(["-d", distro, "-e", "wslpath", "-a", direction, path]);
     let out = run_wsl_timed(cmd, WSL_TIMEOUT)?;
     if !out.status.success() {
-        return Err(format!(
-            "Cannot convert {path} for WSL: {}",
-            decode_output(&out.stderr).trim()
-        ));
+        let reason = decode_output(&out.stderr).trim().to_owned();
+        return Err(crate::window::tr("wsl.cannot_convert_path", &[("path", path), ("reason", &reason)]));
     }
     converted_path(&out.stdout, path, direction)
 }

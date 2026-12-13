@@ -944,8 +944,9 @@ impl TerminalView {
                 .background_executor()
                 .spawn(async move {
                     let (mut there, mut refused) = (Vec::new(), Vec::new());
+                    let pasted = tr("terminal.pasted_image", &[]);
                     for p in &paths {
-                        let name = || if copies { "the pasted image".to_owned() } else { p.file_name().unwrap_or(p.as_os_str()).to_string_lossy().into_owned() };
+                        let name = || if copies { pasted.clone() } else { p.file_name().unwrap_or(p.as_os_str()).to_string_lossy().into_owned() };
                         if let Some(why) = drag_paths::upload_refusal(p) {
                             refused.push((name(), why.to_owned()));
                             continue;
@@ -1111,7 +1112,7 @@ impl TerminalView {
         let input = if let Some(input) = self.search_input.clone() {
             input
         } else {
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder("Find in terminal"));
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("terminal.search_placeholder", &[])));
             cx.subscribe(&input, |this, input, event: &InputEvent, cx| match event {
                 InputEvent::Change => {
                     this.search_query = input.read(cx).value().to_string();
@@ -3326,13 +3327,13 @@ impl Render for TerminalView {
         let search_label = if self.search_query.is_empty() {
             String::new()
         } else if !search_progress.complete {
-            if search_progress.total == 0 { "Searching…".to_owned() } else { format!("{}+", search_progress.total) }
+            if search_progress.total == 0 { tr("terminal.searching", &[]) } else { format!("{}+", search_progress.total) }
         } else if search_progress.total == 0 {
-            "No matches".to_owned()
+            tr("terminal.search_no_matches", &[])
         } else if let Some(selected) = search_progress.selected {
             format!("{} / {}", selected + 1, search_progress.total)
         } else {
-            format!("{} matches", search_progress.total)
+            tr("terminal.search_matches", &[("count", &search_progress.total.to_string())])
         };
         let address = self.address.clone();
 

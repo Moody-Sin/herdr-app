@@ -113,6 +113,10 @@ fn main() {
     if args.len() > 1 {
         attach_console();
     }
+    // The language is one setting for the whole app: publish it before any
+    // answer, so the setup screen and the command line speak it too.
+    let locale = settings::load_person().ok().and_then(|person| person.locale);
+    i18n::set_locale(locale.as_deref());
     // `herdr-app check <mod>` / `herdr-app types <mod>`: gpui-shell's own checker, with Herdr's module installed.
     if matches!(args.get(1).map(String::as_str), Some("check" | "types")) {
         if args[1] == "check" && let Err(error) = prepare_wsl_check() {

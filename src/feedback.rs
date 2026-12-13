@@ -128,9 +128,9 @@ pub async fn send(body: Value, shots: Vec<String>) -> Result<(), String> {
     }
     let files = shots.iter().map(|s| shot_file(s)).collect::<Result<Vec<_>, _>>()?;
     let url = endpoint().ok_or_else(|| tr("feedback.source_build"))?;
-    // The sending thread has no access to the window's settings, so it is
-    // told which language to answer in.
-    let locale = crate::settings::get().locale.clone();
+    // The reply is sent in the language the request was made in, even if the
+    // person changes it while the request is on its way.
+    let locale = crate::i18n::current_locale();
     let (tx, rx) = async_channel::bounded(1);
     std::thread::spawn(move || {
         let result = post(&url, &body.to_string(), &files, &locale);

@@ -1,9 +1,31 @@
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 pub const DEFAULT_LOCALE: &str = "en-US";
 pub const SUPPORTED_LOCALES: &[&str] = &["en-US", "zh-CN"];
+
+/// The language the interface is in right now.
+///
+/// The settings live in a thread-local, but the language is one setting for
+/// the whole app: work that leaves the window thread (a file write, a WSL
+/// call, the thread that sends feedback) still shows the person's language.
+static CURRENT: RwLock<&'static str> = RwLock::new(DEFAULT_LOCALE);
+
+/// The language the interface is in, whichever thread asks.
+pub fn current_locale() -> &'static str {
+    CURRENT.read().map(|current| *current).unwrap_or(DEFAULT_LOCALE)
+}
+
+/// Sets the language. An unsupported or absent choice follows the system.
+pub fn set_locale(locale: Option<&str>) {
+    let next = locale
+        .and_then(|locale| SUPPORTED_LOCALES.iter().find(|known| **known == locale).copied())
+        .unwrap_or_else(default_locale);
+    if let Ok(mut current) = CURRENT.write() {
+        *current = next;
+    }
+}
 
 const EN_US: &str = include_str!("../defaults/locales/en-US.json");
 const ZH_CN: &str = include_str!("../defaults/locales/zh-CN.json");
@@ -157,6 +179,28 @@ mod tests {
         ));
     }
 
+    /// The language is one setting for the whole app: a thread that is not the
+    /// window's answers in it too. The settings live in a thread-local, so a
+    /// thread that read them would get the default instead.
+    #[test]
+    fn the_language_is_the_same_on_every_thread() {
+        set_locale(Some("zh-CN"));
+        let seen = std::thread::spawn(current_locale).join().unwrap();
+        assert_eq!(seen, "zh-CN");
+        assert_eq!(text(seen, "app.settings", &BTreeMap::new()), "设置");
+        set_locale(None);
+        assert_eq!(current_locale(), default_locale());
+    }
+
+    #[test]
+    fn an_unsupported_language_follows_the_system() {
+        set_locale(Some("fr-FR"));
+        assert_eq!(current_locale(), default_locale());
+        set_locale(Some("zh-CN"));
+        assert_eq!(current_locale(), "zh-CN");
+        set_locale(None);
+    }
+
     #[test]
     fn replaces_named_arguments() {
         let args = BTreeMap::from([(String::from("version"), String::from("1.2.3"))]);
@@ -234,9 +278,9 @@ mod tests {
         // The places a message reaches the screen. A message that is only
         // logged, or that names an internal step, is not one of them.
         let sinks = [
-            "\"title\"", "\"body\"", ".child(", ".tooltip(", "fail(", "error_notice(",
-            "layout_notice(", "Undecodable(", "Blocked(", "Unavailable(",
-            "title:", "body:",
+            "\"title\"", "\"body\"", ".child(", ".tooltip(", ".placeholder(", "fail(",
+            "error_notice(", "layout_notice(", "Undecodable(", "Blocked(", "Unavailable(",
+            "title:", "body:", "eprintln!", "Err(", "ok_or(", "Error::other(",
         ];
         let literal_pattern = regex::Regex::new(r#""([^"]+)""#).unwrap();
         let mut leftovers: Vec<String> = Vec::new();
@@ -248,9 +292,22 @@ mod tests {
                 continue;
             }
             let source = std::fs::read_to_string(&path).unwrap();
+            let mut in_tests = false;
             for (number, line) in source.lines().enumerate() {
                 let trimmed = line.trim();
                 if trimmed.starts_with("//") || trimmed.starts_with("*") {
+                    continue;
+                }
+                // A test's own module is not a message the app shows.
+                if trimmed == "#[cfg(test)]" {
+                    in_tests = true;
+                    continue;
+                }
+                if trimmed == "mod tests {" {
+                    in_tests = true;
+                    continue;
+                }
+                if in_tests {
                     continue;
                 }
                 // A line that asks for a translation is already covered.
@@ -270,9 +327,9 @@ mod tests {
                 }
                 for found in literal_pattern.find_iter(&line) {
                     let literal = found.as_str().trim_matches('"');
-                    // A message: a capital word and at least two more words.
+                    // A message: a capital word and at least one more word.
                     let words: Vec<&str> = literal.split(' ').collect();
-                    if words.len() < 3 || !words[0].chars().next().is_some_and(char::is_uppercase) {
+                    if words.len() < 2 || !words[0].chars().next().is_some_and(char::is_uppercase) {
                         continue;
                     }
                     // A key the app asks for is not a leftover.

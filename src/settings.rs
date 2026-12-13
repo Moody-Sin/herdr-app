@@ -650,7 +650,12 @@ impl Settings {
             None => (DEFAULT_LIGHT.to_owned(), DEFAULT_DARK.to_owned()),
         };
         Settings {
-            locale: person.locale.as_deref().filter(|locale| crate::i18n::is_supported(locale)).unwrap_or_else(|| crate::i18n::default_locale()).into(),
+            locale: person
+                .locale
+                .as_deref()
+                .filter(|locale| crate::i18n::is_supported(locale))
+                .unwrap_or_else(|| crate::i18n::default_locale())
+                .into(),
             // The layout's own, else the person's, else Herdr's.
             font_family: look.font.clone().or(person.font.clone()).unwrap_or(d.font_family),
             font_size: look.font_size.or(person.font_size).unwrap_or(d.font_size),
@@ -953,6 +958,9 @@ pub fn set(s: Settings) -> bool {
         OptionAsAlt::Left => Some(gpui_macos::OptionAsAlt::Left),
         OptionAsAlt::Right => Some(gpui_macos::OptionAsAlt::Right),
     });
+    // The language is one setting for the whole app: publish it before the
+    // settings land, so a thread that is already running answers in it.
+    crate::i18n::set_locale(Some(&s.locale));
     CURRENT.with(|c| {
         // Read the theme even when the settings are the same: its file may
         // have new colors under the same name.

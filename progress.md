@@ -1,91 +1,67 @@
 # 进度日志
 
-## 会话：上游差异复核 + 翻译质量与缺失修复
+## 会话：上游差异复核 + 翻译质量与缺失修复（第二轮独立复核）
 
 ### 当前状态
-- **阶段：** 6 - 验证与交付
+- **阶段：** 6 - 验证与交付（完成）
 - **开始时间：** 当前会话
 
 ### 已执行操作
-- 刷新 `upstream/master`（`3b155aa`）：`git rev-list --count master..upstream/master` = 0，
-  上游无新提交，本地 33 个提交全是中文集成。
-- 审阅 `git diff upstream/master..master`（103 文件）：`src/`（i18n、settings、window、setup、
-  feedback、mods、terminal、wsl、macos）、`defaults/`（各界面 `tr()` 包装）、
-  `scripts/`（翻译门禁测试）、`api/`（`translate` 声明，已同步 `api/released/`）。
-- 基线测试：Bun 280 通过；Rust `herdr-app` 679 通过 / 1 失败。
-  - `window::tests::mods_post_system_notifications` 单独重跑通过 → 并行调度竞争，
-    与本地化无关。
+- 刷新 `upstream/master`（`3b155aa`）：`git rev-list --left-right --count upstream/master...master` = `0 34`，
+  上游无新提交，本地 34 个提交全是中文集成。
+- 审阅 `git diff upstream/master..master`（103 文件，+5153 / −1118）：`src/`（i18n、settings、window、setup、
+  feedback、mods、terminal、wsl、macos、persist、sound、control）、`defaults/`（各界面 `tr()` 包装与
+  两个 locale 文件）、`scripts/`（翻译门禁测试）、`api/`（`translate` 声明，已同步 `api/released/`）。
+- 基线测试：Bun 290 通过；Rust `herdr-app --bins` 683 通过 / 0 失败。
   - `kitchen_sink` 报 `incomplete deflate stream`：`git stash` 对照确认基线同样失败，
     是上游 Windows QuickJS 的 zlib 限制。
 - 翻译审查：
-  - 键集：英文 1041 / 中文 1040（差 `english.only`，故意）。
+  - 键集：英文 1044 / 中文 1043（差 `english.only`，故意）。
   - 占位符：`src/i18n.rs` 与 `scripts/locales.test.ts` 两处门禁都过。
-  - 同英文不同译文：找出 `settings.appearance`/`welcome.appearance`、
-    `settings.off`/`settings.mode_off`、`settings.available`/`settings.version_available`
-    三组语义漂移。
-  - 扫描所有内置 JS 的「上屏点」（`.child()` / `.tooltip()` / `placeholder:` / `title:` /
-    `text:` / `label:` / Win98 的 `label()`/`btn()`），找出漏翻与键名当文案两处。
+  - 同英文不同译文：`Done`（3 键）、`None`（2 键）、`System`（2 键）三组，逐条确认语义正确。
+  - 术语一致性：Terminal/Space/Tab/Pane/Layout/Mod/Search/Close/Rename 等 20 组，全部一致。
+  - 用独立扫描器（不复用门禁）全量扫 Rust 与 JS 的「上屏点」。
 
 ### 本轮修复
 
-**破坏性 Bug**
-1. `settings.system` 同时当「外观」的配色模式（中文「跟随系统」）和「提醒」的
-   通知位置（应是「系统」）。新增 `settings.notification_system`（中文「系统」）。
-2. 欢迎页的 `APPEARANCES` 改成 `[null, "settings.system", "system"]` 后，`segment()`
-   把第二项当 label 渲染，中文界面显示 `settings.system` / `settings.light` /
-   `settings.dark`。改为 `[value, key, English回落, 元素id]`，渲染时翻译。
-3. `settings/appearance` 的中文「外观模式」与 `settings.look` 的「外观」重复，
-   且「外观模式」与 welcome 页的同名项撞车。统一为「配色」。
+**Bug A1（破坏性）**：`settings::get()` 读 `thread_local!`，后台线程拿到的是
+`Settings::default()`——语言是系统默认而不是用户选的。写文件、WSL 路径转换、
+发送反馈的线程因此永远显示英文失败提示。
 
-**漏翻译（12 处）**
-- `mods/sheet-side/main.js`：侧栏底部「这台电脑」、设置按钮 tooltip「设置」、
-  「新建空间」按钮 tooltip、「N 个需要你」计数。
-- `mods/spaces/main.js`：「Couldn't connect.」
-- `settings/pages/herd.js`：各设备的状态（已连接 / 在线 / 正在连接 / 需要更新 /
-  需要登录 / 休眠 / 不可用 / 正在重新连接）。
-- `mods/win98/taskbar.js`：托盘里 Agent 状态提示。
+修法：界面语言是整个应用的一个设置，改为进程级 `RwLock`
+（`i18n::current_locale()` / `i18n::set_locale()`），在 `settings::set()` 与
+`main.rs` 启动时发布。
 
-**译文质量（9 条）**
-- 「已发布」→「可用」：`settings.available`、`settings.version_available`、
-  `settings.core_version_available`、`window.app_available_label`、
-  `window.app_and_core_available`、`window.core_available_label`、
-  `window.app_ready_core_available`（更新页那行旁边是「下载」按钮）。
-- 「外观模式」→「配色」：`settings.appearance`、`welcome.appearance`。
-- 「关」→「关闭」、「开」→「开启」：`settings.off` / `settings.on`。
-- 补回 Herdr 98 属性窗口里被中文合并掉的双空格对齐。
+**漏翻 6 处**：字体选择器 `Default (${def})`、终端查找栏 4 句、反馈草稿提示、
+"Too many symlinks"、"Cannot convert {path} for WSL"、"MCI error {code}"、
+"the pasted image"。
 
-**统一写法**
-- 欢迎页的 45 处 `translate("key")` 统一成 `tr("key", "English")`，删掉
-  `prompt()` / `panelText()` 两个重复助手。
+**守门加强**：
+- 新增 2 个测试（`the_language_is_the_same_on_every_thread`、
+  `a_write_that_fails_on_another_thread_speaks_the_chosen_language`），
+  后者做过红绿验证：回退修复后确实变红。
+- Rust 侧漏翻扫描加严（新增 `.placeholder(`、`eprintln!`、`Err(`、`ok_or(`、
+  `Error::other(` 上屏点；跳过 `#[cfg(test)] mod tests` 块；词数门槛 3 → 2）。
 
-### 新增守门测试
+### 验证结果
 
-- `the_welcome_page_renders_in_simplified_chinese`：断言中文文案在、**键名不在**。
-  经红绿验证（去掉映射后确实失败）。
-- `the_palette_renders_in_simplified_chinese`：断言占位符已被填上。
-- `the_sidebar_renders_in_simplified_chinese`：断言侧栏自己的文案是中文。
-- 提醒页断言补「不能出现『跟随系统』」——原来只断言「有『系统』」，
-  而「系统」是「跟随系统」的子串，被蒙混过去。
+| 测试 | 结果 |
+|------|------|
+| Bun 全量（18 文件） | 290 通过 / 0 失败 / 3361 断言 |
+| Rust `herdr-app --bins` | 686 通过 / 0 失败 / 2 忽略（基线 683，+3） |
+| Rust `herdr-app --test api_lock` | 2 通过 / 0 失败 |
+| Rust `herdr-app --test kitchen_sink` | 1 失败（上游 zlib 限制，`git stash` 对照确认） |
+| `cargo build --locked` | 通过 |
 
-### 测试结果
+### 改动文件
 
-| 测试 | 预期 | 实际 | 状态 |
-|------|------|------|------|
-| Bun 全量（16 文件） | 全部通过 | 280 通过 / 0 失败 / 3292 断言 | 通过 |
-| Rust `herdr-app`（bin + 集成） | 全部通过 | 683 通过 / 0 失败 / 2 忽略 | 通过 |
-| 翻译专项（3 文件） | 全部通过 | 11 通过 / 0 失败 | 通过 |
-| Rust `herdr-shell` | 与基线一致 | 707 通过 / 19 失败 | 与基线同一批（基线 20 失败） |
-| kitchen_sink | 通过 | `incomplete deflate stream` | 失败（上游 Windows QuickJS zlib 限制，`git stash` 对照确认） |
-| `git diff --check` | 无空白错误 | 无 | 通过 |
-
-### 最终状态
-- 上游无新提交，本地基线已是最新；未合并、未提交、未推送。
-- 工作区改动：`src/mods/render_tests.rs`、4 个界面文件、2 个语言资源、
-  CHANGELOG、lessons.md、findings.md、task_plan.md、progress.md。
-
-### 错误
-| 错误 | 解决方案 |
-|------|---------|
-| Python 批量替换后 `sed` 未生效 | 改用 Python 读写，并 `grep` 复核结果 |
-| 误判 `palette` 的 `label()` 不填占位符 | 渲染测试打印出真实树，发现宿主已在 `translate` 里填好，撤回该改动 |
-| `git stash` 对照时后台 cargo 仍在编译 | 等编译结束再 `stash pop`，无冲突 |
+- `src/i18n.rs`：进程级语言状态 + 2 个测试 + 扫描器加严
+- `src/window.rs`：`tr()` 读全局语言
+- `src/settings.rs`：`set()` 发布语言
+- `src/main.rs`：启动时发布语言（在命令行与安装向导之前）
+- `src/feedback.rs`、`src/macos.rs`、`src/mods.rs`：改读全局语言
+- `src/control.rs`、`src/persist.rs`、`src/sound.rs`、`src/terminal.rs`、`src/wsl.rs`：漏翻接键
+- `src/mod_files.rs`：后台线程语言测试
+- `defaults/frame/settings/pages/look.js`：字体选择器接键
+- `defaults/locales/en-US.json`、`defaults/locales/zh-CN.json`：新增 10 组键
+- `CHANGELOG.md`、`lessons.md`、`findings.md`、`task_plan.md`：文档

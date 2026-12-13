@@ -28,3 +28,8 @@
 - 键名不是文案。给选项数组加「稳定短名」当元素 id 时（`[value, key, id]`），第二项是给人看的，必须翻译；只把它换成键却忘了翻译，界面就把 `settings.light` 直接显示出来。
 - 中文断言要注意子串：「系统」是「跟随系统」的子串，断言中文界面里没有「跟随系统」才算抓住这个 bug，断言有「系统」会被它蒙混过去。
 - 翻译门禁只能扫到「硬编码英文字面量」。键名当文案用（上面那条）和「共用一个键的两种意思」这类 bug 扫不出来，得靠渲染测试断言「中文界面里没有出现键名」。
+- 界面语言是**整个应用**的一个设置，不该放在 `thread_local!` 里。`settings::get()` 读的是线程局部变量：后台线程（写文件、WSL 路径转换、发送反馈的线程）拿到的是 `Settings::default()`，语言是系统默认而不是用户选的，于是这些失败提示永远是英文。语言要放在进程级的 `RwLock` 里（`i18n::current_locale()`），`settings::set()` 时发布一次。
+- 后台线程上做的用户可见工作，要用**能拿到全局语言**的翻译函数；不要在后台线程里调 `settings::get()`。`src/feedback.rs` 的 `tr_in(locale, key)` 就是这个模式：进入后台前先快照语言。
+- 翻译漏网的扫描要扫「上屏点」的完整清单：`.child(`、`.tooltip(`、`.placeholder(`、`title:`、`body:`、`eprintln!`、`Err(`、`ok_or(`、`Error::other(`。只扫 `.child(` 会漏掉终端查找栏（`.placeholder("Find in terminal")`）和命令行提示（`eprintln!`）。
+- 扫描 Rust 源码里的漏翻时，要跳过 `#[cfg(test)] mod tests { ... }` 整块——测试 fixture 里的 `"title": "Build finished"` 不是用户可见文案。注意 `#[cfg(test)]` 和 `mod tests {` 是两行，切换标志时别 toggle 两次。
+- 扫「硬编码英文」时词数门槛要放宽到 2 个词：`"No matches"`、`"Too many symlinks"` 都是 2 个词的文案，3 个词门槛会漏掉。

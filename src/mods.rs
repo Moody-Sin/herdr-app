@@ -1459,7 +1459,7 @@ fn module(inst: Instance, copy: u64) -> HostModule {
                         .collect()
                 })
                 .unwrap_or_default();
-            Ok(HostValue::Str(crate::i18n::text(&crate::settings::get().locale, a.string(0)?, &args)))
+            Ok(HostValue::Str(crate::i18n::text(crate::i18n::current_locale(), a.string(0)?, &args)))
         })
         .function("fonts", |_| Ok(to_host(&json!(*FONTS.lock().unwrap()))))
         .function("updates", |_| Ok(to_host(&crate::update::status())))

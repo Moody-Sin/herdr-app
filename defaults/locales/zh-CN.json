@@ -1041,5 +1041,15 @@
   "welcome.add_machine_herd": "设置你的 Herd 或添加设备",
   "palette.app.test_notification": "发送测试通知",
   "alert.test_title": "Herdr 可以在这里联系你",
-  "alert.test_body": "Herdr 的系统通知长这样。"
+  "alert.test_body": "Herdr 的系统通知长这样。",
+  "settings.font_default": "默认（{font}）",
+  "sound.mci_error": "MCI 错误 {code}",
+  "terminal.search_placeholder": "在终端中查找",
+  "terminal.searching": "正在搜索…",
+  "terminal.search_no_matches": "没有匹配项",
+  "terminal.search_matches": "{count} 个匹配项",
+  "terminal.pasted_image": "粘贴的图片",
+  "control.feedback_needs_window": "必须先打开 Herdr 才能审阅并发送反馈。没有发送任何内容；核心版本与布局会反映当前打开的窗口。",
+  "files.too_many_symlinks": "符号链接过多",
+  "wsl.cannot_convert_path": "无法为 WSL 转换 {path}：{reason}"
 }

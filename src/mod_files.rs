@@ -200,6 +200,25 @@ mod tests {
         assert_eq!(result.unwrap().unwrap_err(), "Not a regular file");
     }
 
+    /// A write that fails on a thread other than the window's still speaks the
+    /// person's language. The settings live in a thread-local, so a thread that
+    /// read them would get the default instead.
+    #[test]
+    fn a_write_that_fails_on_another_thread_speaks_the_chosen_language() {
+        let root = crate::test_tmp().join(format!("herdr-app-files-locale-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("todo.md");
+        write(&path, "- [x] Task\n", None).unwrap();
+        crate::i18n::set_locale(Some("zh-CN"));
+        // The editor's snapshot is stale: the file no longer holds it.
+        let error = std::thread::spawn(move || write(&path, "changed", Some("- [ ] Task\n")).unwrap_err())
+            .join()
+            .unwrap();
+        crate::i18n::set_locale(None);
+        std::fs::remove_dir_all(root).unwrap();
+        assert_eq!(error, crate::i18n::text("zh-CN", "files.changed_outside", &std::collections::BTreeMap::new()));
+    }
+
     #[test]
     fn same_file_reads_share_outstanding_work_only_on_the_same_machine() {
         let (release, blocked) = std::sync::mpsc::channel();
