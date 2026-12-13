@@ -38,6 +38,13 @@ const noise = [
   /^Herdr( 98)?$/,
   /^user@host$/,
   /^Copyright/,
+  // A protocol, a placeholder of a code's own shape, a host name.
+  /^SSH$/,
+  /^herdr-invite\/2/,
+  /^cloud\.herdr\.dev/,
+  // A product's own name: WSL and hc stay as they are.
+  /^WSL/,
+  /^· hc/,
 ];
 
 test("内置界面没有漏翻译的英文", () => {

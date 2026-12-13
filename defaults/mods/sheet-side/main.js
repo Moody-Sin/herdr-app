@@ -1,15 +1,15 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, translate, updates, window } from "herdr";
-import { AgentList, groupedBySpace } from "./agents.js";
-import { SidebarMenu, formatShortcut, icon } from "./menus.js";
-import { SpaceList } from "./spaces.js";
-import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
+import { agents, checking, hc, keys, layout, openOverlay, props, run, setShared, shared, spaces, theme, translate, updates, window } from "herdr";
 
 const tr = (key, fallback, args) => {
   const text = typeof translate === "function" ? translate(key, args) : key;
   return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
 };
+import { AgentList, groupedBySpace } from "./agents.js";
+import { SidebarMenu, formatShortcut, icon } from "./menus.js";
+import { SpaceList } from "./spaces.js";
+import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
   init(_props, cx) {
@@ -22,6 +22,31 @@ export default class SheetSide extends View {
       this.scroll = ScrollHandle.new();
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
+      if (shared("herd.enabled") && persist && !shared("herd.discoveryDismissed")) {
+        const refresh = cx => {
+          if (!window()?.visible || this.loadingHerd || this.herdUnsupported || shared("herd.discoveryDismissed")) return;
+          this.loadingHerd = true;
+          cx.spawn(async cx => {
+            try {
+              const result = await hc(["--json", "network", "status"]);
+              let status = null;
+              try { status = JSON.parse(result.stdout || result.stderr); } catch {}
+              if (result.code !== 0) {
+                const kind = status?.error?.kind;
+                if (!status || ["usage", "unknown_method", "method_not_found"].includes(kind)) {
+                  this.herdUnsupported = true;
+                }
+                return;
+              }
+              this.unpaired = status.joined === false && status.sync_state !== "removed";
+              if (status.joined) setShared("herd.discoveryDismissed", true);
+              cx.notify();
+            } catch {} finally { this.loadingHerd = false; }
+          });
+        };
+        refresh(cx);
+        cx.timer.every(60000, refresh);
+      }
     }
   }
 
@@ -75,11 +100,11 @@ export default class SheetSide extends View {
 
   footer(t, narrow) {
     const machine = spaces().find(s => s.active)?.machine ?? null;
-    const label = machine ?? tr("settings.this_computer", "This computer");
+    const label = machine ?? "This computer";
     const openMachines = () => openOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320,
       props: { menu: "machines" } });
     const { app, mode } = updates();
-    const settings = this.button(t, "sheet-settings", "settings", tr("chrome.settings", "Settings"), () => run("app.settings"))
+    const settings = this.button(t, "sheet-settings", "settings", "Settings", () => run("app.settings"))
       .relative().when(Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading))), el => el.child(div().absolute().top(3).right(3).size(5).rounded_full().bg(t.accent)));
     if (narrow) return h_flex().size_full().items_center().justify_center()
       .child(this.button(t, "sheet-machines", machine ? "server" : "monitor", label, openMachines).w(22))
@@ -122,7 +147,7 @@ export default class SheetSide extends View {
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
       .child(this.heading(t, narrow ? "" : tr("spaces.title", "Spaces")).mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
-        .child(this.button(t, "sheet-new-space", "plus", tr("menu.new_space", "New space"), () => run("space.new"))))
+        .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"))))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {
@@ -132,6 +157,18 @@ export default class SheetSide extends View {
         })
         .on_mouse_up("left", (_e, cx) => this.cancelSpaceDrag(cx))
         .children(spaceRows));
+  }
+
+  herdDiscovery(t) {
+    return v_flex().id("herd-discovery").flex_none().mx(8).mb(7).p(8).gap(4).rounded(8)
+      .bg(t.raised).border_1().border_color(t.border)
+      .child(h_flex().items_start().gap(5)
+        .child(div().flex_1().min_w(0).font_medium().text_size(12).text_color(t.foreground).child(tr("herd.reach_anywhere", "Reach your spaces from anywhere")))
+        .child(this.button(t, "herd-discovery-dismiss", "x", tr("herd.dismiss_setup", "Dismiss herd setup"), () => setShared("herd.discoveryDismissed", true)).size(19)))
+      .child(div().text_size(11.5).line_height("15px").text_color(t.muted).child(tr("herd.pair_hint", "Pair your phone or other computers without SSH config.")))
+      .child(div().id("herd-discovery-setup").self_start().px(7).py(3).rounded(5).bg(t.hover).text_size(11.5)
+        .text_color(t.foreground).cursor_pointer().hover(s => s.bg(t.selected))
+        .on_click(() => run("mod.open", { name: "machine-add" })).child(tr("herd.set_up", "Set up")));
   }
 
   agentList(t, narrow) {
@@ -147,6 +184,7 @@ export default class SheetSide extends View {
         .child(tr("sheet.agents_empty_hint", "Agents show up here once they report their status."))))
       .child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow)))
+      .when(!narrow && this.unpaired && !shared("herd.discoveryDismissed"), el => el.child(this.herdDiscovery(t)))
       .when(narrow, el => el.child(h_flex().h(28).flex_none().items_center().justify_center()
         .child(div().id("sheet-agents-expand").text_color(t.dim).hover(s => s.text_color(t.foreground)).tooltip(tr("sheet.expand_sidebar", "Expand sidebar"))
           .on_click(toggleSidebar).child("»"))));

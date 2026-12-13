@@ -1,11 +1,16 @@
-import { test, expect } from "bun:test";
+import { test, expect, setDefaultTimeout } from "bun:test";
 import { readFile, mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// The listing tests spawn a shell per folder: on Windows that is slow.
+setDefaultTimeout(process.platform === "win32" ? 30_000 : 5_000);
+
 const source = await readFile(new URL("../defaults/mods/files/main.js", import.meta.url), "utf8");
-const directorySource = source.slice(source.indexOf("async function directory("), source.indexOf("\nexport default class"));
-const loadDirectory = (exec: Function, platform: string, settings = {}) => new Function("exec", "window", "settings", `${directorySource}; return directory;`)(exec, () => ({ platform }), () => settings);
+// The slice holds the code under test; the helper above it needs `translate`.
+const helperSource = source.slice(source.indexOf("const tr ="), source.indexOf("// The panels share"));
+const directorySource = helperSource + "\n" + source.slice(source.indexOf("async function directory("), source.indexOf("export default class")).trimEnd();
+const loadDirectory = (exec: Function, platform: string, settings = {}) => new Function("exec", "window", "settings", "translate", `${directorySource}; return directory;`)(exec, () => ({ platform }), () => settings, (key: string) => key);
 const directory = loadDirectory(
   async (command: string, args: string[]) => {
     // Hidden like the app's spawns: a visible console would give PowerShell UTF-8 and hide code page bugs.

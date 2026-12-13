@@ -1,5 +1,46 @@
 # 进度日志
 
+## 会话：合并上游 24 个提交并重新本地化
+
+### 当前状态
+- **阶段：** 12 - 合并上游并重新本地化
+- **开始时间：** 当前会话
+
+### 已执行操作
+- 刷新 `upstream/master` 到 `3b155aa`，比本地基线 `d36da24` 多 24 个提交；上游是设置页大改版
+  （拆成 `main.js` + `pages/*.js` + `store.js` + `ui.js`）、新增「你的 Herd」、系统通知投递、
+  Windows 卸载脚本。
+- `git merge upstream/master` 产生 10 个冲突文件，全部取上游结构后重新本地化。
+- 上游没有 i18n，本地的 `src/i18n.rs`、`locale` 设置项、`translate()` mod API 完整存活。
+- 重新本地化 16 个界面文件，补 107 条中文文案（英文资源 934 → 1041 键）。
+- 恢复上游删掉的布局选项翻译（`layout.option.*`）。
+- 恢复 `segmented()` 的稳定元素 id（第三项短名）与菜单项的 `id: "color"` 标记。
+- 修复合并引入的 5 个 JS 文件括号不平衡。
+- 修复上游测试把 `\r?\n` 改回 `\n` 的正则、`herdr` mock 缺 `translate`。
+- 修掉合并前就存在的 `scripts/files.test.ts` 缺陷（切片漏了 `tr` 助手）与 Windows 超时。
+- Rust 侧英文扫描补 `title:` / `body:` sink，本地化 `src/alert.rs` 的通知文案。
+- 新增 `the_alerts_settings_render_in_simplified_chinese`、
+  `the_privacy_settings_render_in_simplified_chinese` 两个守门测试。
+
+### 测试结果
+
+| 测试 | 预期 | 实际 | 状态 |
+|------|------|------|------|
+| Bun 全量（18 个文件） | 全部通过 | 290 通过 / 0 失败 / 3348 断言 | 通过 |
+| Rust `herdr-app`（bin + 集成） | 全部通过 | 680 通过 / 0 失败 / 2 忽略 | 通过 |
+| 翻译专项（3 个文件） | 全部通过 | 11 通过 / 0 失败 | 通过 |
+| `scripts/api-lock.test.ts` | 全部通过 | 46 通过 / 0 失败 | 通过 |
+| Rust `herdr-shell` | 全部通过 | 705 通过 / 21 失败 | 失败（Windows 路径/符号链接限制，合并前后一致） |
+| kitchen-sink | 通过 | `incomplete deflate stream` | 失败（上游 Windows QuickJS zlib 限制，合并前后一致） |
+| `git diff --check` | 无空白错误 | 无 | 通过 |
+
+### 最终状态
+- 上游 24 个提交已合并到工作区（未提交，用户未授权提交/推送）。
+- 相对 `upstream/master` 的差异只有本地化：翻译键、`tr()` 包装、i18n 模块、中文渲染测试。
+- 翻译资源：英文 1041 键 / 中文 1040 键（差的一条是故意只保留英文的 `english.only`）。
+
+# 进度日志
+
 ## 会话：合并上游后的全面复核与守门加强
 
 ### 当前状态

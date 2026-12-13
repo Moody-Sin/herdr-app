@@ -16,9 +16,9 @@ const prompt = (key, fallback) => {
   return text === key ? fallback : text;
 };
 const APPEARANCES = [
-  [null, "settings.system"],
-  ["light", "settings.light"],
-  ["dark", "settings.dark"],
+  [null, "settings.system", "system"],
+  ["light", "settings.light", "light"],
+  ["dark", "settings.dark", "dark"],
 ];
 // The panels the layout offers (its "panel-body" stack), as the tab bar's buttons.
 // The titles are keys: they are translated when the card is drawn, so a
@@ -225,9 +225,9 @@ export default class Welcome extends View {
       .border_color(t.border)
       .bg(t.chrome)
       .children(
-        items.map(([value, key]) =>
+        items.map(([value, label, key]) =>
           div()
-            .id(`w-seg-${key}`)
+            .id(`w-seg-${key ?? label}`)
             .px(11)
             .py(4)
             .rounded(6)
@@ -237,7 +237,7 @@ export default class Welcome extends View {
             .when(now !== value, (el) => el.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
             .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
             .on_click((_e, cx) => onPick(value, cx))
-            .child(translate(key)),
+            .child(label),
         ),
       );
   }
@@ -367,9 +367,12 @@ export default class Welcome extends View {
   }
 
   pageTwo(t) {
+    const herd = Boolean(shared("herd.enabled"));
     return v_flex()
       .gap(18)
-      .child(this.title(t, translate("welcome.page2_title"), translate("welcome.page2_body")))
+      .child(this.title(t, translate("welcome.page2_title"), herd
+        ? prompt("welcome.page2_body_herd", "Set up Your herd to link your computers and phone with end-to-end encryption, or pick a host from your ssh config.")
+        : translate("welcome.page2_body")))
       .child(
         v_flex()
           .rounded(12)
@@ -397,7 +400,7 @@ export default class Welcome extends View {
               .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
               .on_click(() => run("mod.open", { name: "machine-add" }))
               .child(svg(W("plus")).size(15))
-              .child(translate("welcome.add_machine")),
+              .child(herd ? prompt("welcome.add_machine_herd", "Set up your herd or add a machine") : translate("welcome.add_machine")),
           ),
       )
       .child(this.para(t, translate("welcome.not_now_hint")));

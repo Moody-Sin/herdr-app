@@ -236,6 +236,7 @@ mod tests {
         let sinks = [
             "\"title\"", "\"body\"", ".child(", ".tooltip(", "fail(", "error_notice(",
             "layout_notice(", "Undecodable(", "Blocked(", "Unavailable(",
+            "title:", "body:",
         ];
         let literal_pattern = regex::Regex::new(r#""([^"]+)""#).unwrap();
         let mut leftovers: Vec<String> = Vec::new();
@@ -258,6 +259,10 @@ mod tests {
                 }
                 // A test asserting on it is not a message.
                 if trimmed.starts_with("assert") {
+                    continue;
+                }
+                // A JavaScript fixture a test runs is not a message either.
+                if trimmed.contains("systemNotify(") || trimmed.contains("notify({") {
                     continue;
                 }
                 if !sinks.iter().any(|sink| trimmed.contains(sink)) {

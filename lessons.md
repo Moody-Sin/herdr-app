@@ -19,3 +19,8 @@
 - 合并上游新增界面文案时，别把上游的英文字面量直接搬进来。先把上游的每个新字符串列出来，配成翻译键，再用 `tr("key", "English fallback")` 的形式接上，`scripts/locales.test.ts` 的「fallback 文本与 en-US 一致」会把漏掉的挑出来。
 - 设置页的布局选项翻译键是 `layout.option.<布局名>.<选项>.label`，其中布局名取自 `shared("layout")`。渲染测试的 fixture 若没设这个 shared 值，键会变成 `layout.option.undefined.*`，翻译全部失效、界面显示英文。测中文渲染前要先 `shared("layout")` 设成 `main`。
 - `defaults/locales/*.json` 的键顺序不是严格字典序（有些键组是按主题成块排的）。用脚本重新排序会产生几百行无关 diff；新增键直接追加到文件末尾更合适。
+- 把英文字面量换成 `tr("key", "English")` 时，`tr(` 本身多了一个左括号，链式调用末尾就得多一个右括号。少一个不会报错，只会在文件后面报一个莫名其妙的 `')' expected`——位置往往离出错处很远。
+- 查 JS 括号不平衡，用 TypeScript 的解析器（`ts.createSourceFile(...).parseDiagnostics`）比 `node --check` 强：它给的是准确的行列，`node --check` 给的常常是下游位置。临时脚本用 `node_modules/typescript` 即可。
+- 上游改版会把布局选项的翻译（`layout.option.<布局>.<选项>.label`）整块删掉，只留英文字面量。合并后要重新接上，否则设置页里那一整块变英文。
+- 用 Python 脚本批量改文件时，`open(p,'w')` 默认写 LF；如果仓库里的文件是 CRLF，改完行尾就变了。行尾一变，`replace(/^import .*;\n/gm, "")` 这类按行尾匹配的正则就失效（上游的测试文件里仍有 `\n` 版本），测试会以「Unexpected token」报错。
+- `scripts/files.test.ts` 用 `source.slice(...)` 取出被测代码，被测代码上面的 `tr` 助手不在切片里，测试会报 `tr is not defined`。切片要连助手一起取，并给 `new Function` 传入 `translate`。

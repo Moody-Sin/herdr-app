@@ -15,6 +15,20 @@
 - 设置 › 更新 的「更新模式」「自动/仅通知/关闭」「下载」「立即检查」等界面文案，以及更新提示条里的「已发布」文案，现在都跟随界面语言，不再显示英文。
 - 标签页过多时左右两侧的「还有 N 个」计数与悬浮提示现在跟随界面语言。
 - 更新被 `HERDR_APP_NO_UPDATE` 关闭、herdr-core 已是最新等命令失败提示，现在跟随界面语言。
+- 上游改版后的设置页（外观、提醒、更新、隐私、你的 Herd、添加设备、欢迎页、侧栏）不再有残留英文：新增 107 条中文文案，覆盖上游本轮重写的全部界面。
+- 系统通知的测试文案（设置 › 提醒 › 发送测试通知）现在跟随界面语言。
+- 文件面板的列表测试不再因为缺少翻译助手而报错（Windows 上列表慢的测试超时改为 30 秒）。
+
+## [0.1.21] - 2026-12-08
+
+### New
+- **Overflowing tabs show hidden-tab counts instead of a scrollbar.** Click the count on either side to jump straight to hidden tabs.
+- Choose how Herdr updates in Settings › Updates (Automatic, Notify only, or Off), or turn off self-updates with HERDR_APP_NO_UPDATE=1. On macOS, Finder/Dock and Homebrew cask installs can set "updates": "off" in settings.json. (#207)
+
+### Fixed
+- **Scrolling and typing no longer freeze on macOS** when terminals or mods draw rapidly. (#1755, thanks @hugompham)
+<!-- only macos -->
+- **Mouse wheel and trackpad scrolling stay smooth** in busy full-screen programs.
 
 ## [0.1.20] - 2026-12-03
 

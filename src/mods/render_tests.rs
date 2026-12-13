@@ -226,7 +226,7 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
         shared.borrow_mut().shared.insert(a.string(0)?.into(), from_host(a.value(1)?));
         Ok(HostValue::Null)
     });
-    for name in ["run", "playSound", "setAgentOrder", "setWindowTitle", "setBadge", "openOverlay", "closeOverlay", "notify", "presentUpdateNotes"] {
+    for name in ["run", "playSound", "setAgentOrder", "setWindowTitle", "setBadge", "systemNotify", "withdrawSystemNotification", "openOverlay", "closeOverlay", "notify", "presentUpdateNotes"] {
         let calls = calls.clone();
         module = module.function(name, move |a| {
             if name == "run" {
@@ -254,6 +254,7 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
     module = module.async_function("pickFolder", |_| Ok(async { Ok(HostValue::Null) }));
     module = module.async_function("pickFiles", |_| Ok(async { Ok(HostValue::Null) }));
     module = module.async_function("nextCommand", |_| Ok(std::future::pending::<herdr_shell::HostResult>()));
+    module = module.async_function("nextSystemNotificationClick", |_| Ok(std::future::pending::<herdr_shell::HostResult>()));
     module = module.cancellable_async_function("watchFolder", HostValue::Array(vec![]), |_| Ok(std::future::pending::<herdr_shell::HostResult>()));
     for name in ["exec", "hc", "readTextFile", "writeTextFile", "sendFeedback"] {
         let calls = calls.clone();
@@ -273,6 +274,15 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
                 }
                 "hc" if first == json!(["machine", "add", "host", "--json"]) => {
                     Some(json!({"code":1,"stdout":"{\"error\":{\"kind\":\"host_key\",\"message\":\"unknown host key\"}}","stderr":""}))
+                }
+                "hc" if first == json!(["--json", "network", "status"]) => {
+                    Some(json!({"code":0,"stdout":"{\"joined\":false,\"admin\":false}","stderr":""}))
+                }
+                "exec" if first == "hc" && a.get(1).map(from_host) == Some(json!(["--json", "network", "status"])) => {
+                    Some(json!({"code":0,"stdout":"{\"joined\":false,\"admin\":false}","stderr":""}))
+                }
+                "exec" if first == "hc" && a.get(1).map(from_host) == Some(json!(["--json", "server", "status"])) => {
+                    Some(json!({"code":0,"stdout":"{\"core\":{\"name\":\"desktop\"}}","stderr":""}))
                 }
                 // The files panel lists a folder with sh: kind and name pairs.
                 "exec" if first == "sh" && a.get(1).map(from_host).and_then(|v| v.get(2).cloned()) == Some(json!("files")) => {
@@ -1307,7 +1317,7 @@ fn machine_logout_warning_tracks_current_remote_state(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);
     let staged = Staged::new();
     for state in ["false", "true", "null", "undefined"] {
-        let setup = format!("this.hosts = []; this.added = [{{name:'cloud', target:'host', keeps_running_after_logout:{state}, logout_linger_user:'-alice'}}];");
+        let setup = format!("this.tab = 'ssh'; this.hosts = []; this.added = [{{name:'cloud', target:'host', keeps_running_after_logout:{state}, logout_linger_user:'-alice'}}];");
         let tree = describe(cx, &staged, "mods/machine-add", false, props(), updates("current", "current"), Some(&setup)).unwrap();
         assert_eq!(tree.contains("Agents on cloud stop when you disconnect"), state == "false", "{tree}");
         assert_eq!(tree.contains("ma-logout-copy-cloud"), state == "false", "{tree}");
@@ -1324,7 +1334,7 @@ fn machine_picker_keeps_long_lists_scrollable(cx: &mut TestAppContext) {
     let staged = Staged::new();
     let tree = describe(
         cx, &staged, "mods/machine-add", false, props(), updates("current", "current"),
-        Some("this.hosts = Array.from({length: 30}, (_, i) => ({alias: `host-${i}`, aliases: []}));"),
+        Some("this.tab = 'ssh'; this.hosts = Array.from({length: 30}, (_, i) => ({alias: `host-${i}`, aliases: []}));"),
     ).unwrap();
     let scroll = tree.lines().find(|line| line.contains("ma-hosts")).unwrap();
     assert!(scroll.contains("overflow_y_scroll") && !scroll.contains("overflow_y_scrollbar"), "{tree}");
@@ -1524,6 +1534,87 @@ fn the_look_settings_render_in_simplified_chinese(cx: &mut TestAppContext) {
         assert!(tree.contains(label), "{label} is missing from the Chinese look section: {tree}");
     }
     for english in ["Appearance", "Pane gaps", "Sidebar button", "Space marks", "Helpers", "Size and fonts", "Language"] {
+        assert!(!tree.contains(english), "{english} is still English: {tree}");
+    }
+}
+
+/// The host's answer to `translate`: the built-in text in Chinese.
+fn chinese_module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostModule {
+    let mut module = module(values, calls);
+    module.function("translate", |a| {
+        let args = a
+            .get(1)
+            .and_then(herdr_shell::HostValue::as_object)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|(key, value)| match value {
+                        herdr_shell::HostValue::Str(text) => Some((key.clone(), text.clone())),
+                        herdr_shell::HostValue::Number(number) => Some((key.clone(), number.to_string())),
+                        herdr_shell::HostValue::Bool(flag) => Some((key.clone(), flag.to_string())),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok(crate::i18n::text("zh-CN", a.string(0)?, &args).into())
+    })
+}
+
+/// A section of the settings page, drawn in Simplified Chinese.
+fn chinese_settings_section(
+    cx: &mut TestAppContext,
+    staged: &Staged,
+    section: &str,
+    store: &str,
+) -> String {
+    let mut p = props();
+    p["section"] = json!(section);
+    let mut values = fixture(true, p, updates("current", "current"));
+    values.insert("unavailableLayoutOptions".into(), json!({}));
+    let calls = Rc::new(RefCell::new(Calls::default()));
+    calls.borrow_mut().shared.insert("layout".into(), json!("main"));
+    let module = chinese_module(values, calls);
+    let policy = Policy::new()
+        .with_storage_path(staged.0.join(store))
+        .with_capabilities(Capabilities::new().storage(true).read_roots([staged.0.clone()]))
+        .with_host_module(module).unwrap();
+    let root = staged.0.join("frame/settings");
+    let window = cx.add_window(|_, _| Empty);
+    let mut session = window.update(cx, |_, window, cx| {
+        DescriptionSession::load(ShellRuntime::new_isolated().unwrap(), root, policy, window, cx).unwrap()
+    }).unwrap();
+    cx.run_until_parked();
+    window
+        .update(cx, |_, window, cx| session.describe(window, cx).unwrap())
+        .unwrap_or_else(|e| panic!("the {section} section must render in Chinese: {e}"))
+}
+
+/// The alerts section in Simplified Chinese: the sound and notification
+/// settings speak the person's language.
+#[gpui::test]
+fn the_alerts_settings_render_in_simplified_chinese(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let tree = chinese_settings_section(cx, &staged, "alerts", "store-zh-alerts.json");
+    for label in ["声音", "播放声音", "Agent 需要你", "Agent 已完成", "通知", "通知显示位置", "应用内", "系统", "发送测试通知"] {
+        assert!(tree.contains(label), "{label} is missing from the Chinese alerts section: {tree}");
+    }
+    for english in ["Sounds", "Play sounds", "Notifications", "Show notifications", "In-app", "Send a test notification"] {
+        assert!(!tree.contains(english), "{english} is still English: {tree}");
+    }
+}
+
+/// The privacy section in Simplified Chinese.
+#[gpui::test]
+fn the_privacy_settings_render_in_simplified_chinese(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let tree = chinese_settings_section(cx, &staged, "privacy", "store-zh-privacy.json");
+    for label in ["用量数据", "共享匿名用量数据", "我们发送的内容"] {
+        assert!(tree.contains(label), "{label} is missing from the Chinese privacy section: {tree}");
+    }
+    for english in ["Usage data", "Share anonymous usage data", "What we send"] {
         assert!(!tree.contains(english), "{english} is still English: {tree}");
     }
 }

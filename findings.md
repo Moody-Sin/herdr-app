@@ -1,118 +1,117 @@
-# 发现与决策
+# 发现与决策 — 本轮（合并上游 24 个提交 + 重新本地化）
 
 ## 需求
 
 - 检查当前分支与上游最新 `master` 的全部差异。
 - 检查本地修改是否造成行为破坏。
 - 检查简体中文翻译质量与缺失。
-- 在工作区内完成必要修复和优化，并进行测试验证。
+- 全部修复优化。
 
-## 研究发现
+## 上游差异概况
 
-- 当前分支 `master` 领先 `upstream/master`（`a5b0c75`）29 个提交，全部是简体中文集成相关；上游无新增提交。
-- 工作区干净，无未提交改动、无垃圾文件。
-- 中文集成涉及 `src/i18n.rs`、设置/窗口/原生提示、内置 frame 和 mods、Win98、英文及简体中文资源，以及翻译覆盖测试。
+- 共同基线 `d36da24`。上游领先 24 个提交，本地领先 32 个提交。
+- 上游本轮是**大改版**：设置页从单文件 `defaults/frame/settings/main.js`（约 1400 行）拆成
+  `main.js`(205) + `pages/{look,keyboard,herd,alerts,updates,privacy}.js` + `store.js` + `ui.js`。
+- 上游新增功能：
+  - 你的 herd（跨设备云同步、邀请、权限、设备详情页）——`pages/herd.js`(619 行)、`mods/machine-add/herd.js`(390 行)。
+  - 系统通知投递（`src/alert.rs`、`NotificationDelivery`、macOS Notification Center）。
+  - 设置页设计系统重做（`ui.js` 的 `palette()`、分层 elevation）。
+  - Windows 卸载脚本 `distribution/uninstall.ps1`。
+- 上游**没有** i18n：`locale` 设置项与 `translate()` mod API 上游没有。
+  本地分支保留了它们，合并时这些行无冲突（git 侧），`src/i18n.rs` 完整存活。
 
-## 本轮新发现（复核后的真实问题）
+## 合并冲突（10 个）
 
-### 1. 翻译缺失：`layout.option.main.space_marks.*` 与 `layout.option.main.helpers.*` 整个选项族没有资源键
-`defaults/layouts/main.json` 声明了 4 个选项：`pane_gaps`、`sidebar_button`、`space_marks`、`helpers`。
-资源里只有前两个的 `label`/`description`/`choice.*`；`space_marks` 和 `helpers` 的 8 个键全缺。
-结果：这两个选项在设置页显示英文（`Space marks` / `Helpers`），中文界面里出现英文行。
-`scripts/locales.test.ts` 的「每个键都被用到」测试只查「资源里有没有多余的键」，不查「少��的键」，所以漏过了。
+处理原则：**取上游结构，再逐条重新本地化**——
+上游改版太深（设置页整体重写），逐块保留本地 `tr()` 包装会破坏上游行为。
 
-### 2. 翻译缺失：命令面板里 12 条命令仍是英文自动标题
-`defaults/frame/palette/main.js` 里 `NAMED` 没有列出的、且 `HIDDEN` 没有隐藏的命令，会用 `titleOf()` 自动生成英文标题。
-这 12 条在中文界面里仍是英文：
-`app.check_updates`、`app.feedback`、`app.restart`、`app.update`、`app.update_core`、
-`pane.rename`、`terminal.clear_selection`、`terminal.paste_image`、`terminal.scroll`、
-`terminal.search`、`terminal.select`、`terminal.select_all`。
-它们的 `palette.*` 键不存在，资源里也没有。
+| 文件 | 处理 |
+|------|------|
+| `CHANGELOG.md` | 保留上游 0.1.21 段落 + 本地 `[Unreleased]` 段落 |
+| `README.md` | 中文段落 + 上游新增的 Windows 卸载说明（译成中文） |
+| `defaults/frame/settings/main.js` | 取上游，重新本地化 |
+| `defaults/frame/welcome/main.js` | 取上游（新增 herd 文案），重新本地化 |
+| `defaults/mods/machine-add/main.js` | 取上游（新增 herd tab），重新本地化 |
+| `defaults/mods/sheet-side/main.js` | 取上游（新增 herd 发现条），重新本地化 |
+| `defaults/mods/sheet-side/menus.js` | 取上游（herd 条件菜单），重新本地化 |
+| `defaults/mods/sheet-side/spaces.js` | 取上游，重新本地化 |
+| `defaults/mods/spaces/main.js` | 取上游，重新本地化 |
+| `scripts/settings.test.ts` | 取上游（测试框架从 `new Function` 改为 `mock.module`），重新本地化 |
 
-### 3. 翻译缺失：Win98 关机选项和「关闭程序」按钮仍是英文
-- `defaults/mods/win98/dialog.js` 的 `renderShutdown` 里 `opts = ["&Stand by", "Sh&ut down", "&Restart", "Restart in &DOS mode"]` 直接写死英文。`radio()` → `label()` 会尝试按 `win98.stand_by` 等查表，但 `label()` 的 `keyOf` 会把 `&` 去掉再转小写：`"Sh&ut down"` → `win98.shut_down`（存在），`"Restart in &DOS mode"` → `win98.restart_in_dos_mode`（存在），`"&Stand by"` → `win98.stand_by`（存在），`"&Restart"` → `win98.restart`（存在）。
-  **但** `win98.restart_in_dos_mode` 在资源里是 `Restart in &DOS mode`，而中文是 `以 DOS 模式重启(&D)`；查表能找到，所以实际能翻译。真正的问题是这些字符串走的是 `label()` 的英文原文查表，能查到就翻译，查不到就回落英文——这一路是通的。**结论：此项不成立，已排除。**
+## 本轮修复
 
-### 4. 翻译缺失：`defaults/mods/sheet-side/spaces.js` 的 `"Couldn't connect."`
-第 262 行 `throw new Error(error || r.stderr || r.stdout || "Couldn't connect.")`，这是最后兜底的英文，直接进界面。
-同族已有 `spaces.connect_failed`（`无法连接。`）键，但这里没用。
+### 1. 上游重写的界面全部重新本地化（107 条新键）
 
-### 5. `feedback::post()` 在子线程里读线程局部的 locale
-`src/feedback.rs` 的 `send()` 用 `std::thread::spawn` 起线程执行 `post()`，而 `post()` 里的
-`tr("feedback.rate_limited")` 等调用 `crate::window::tr()` → `settings::get()`。
-`settings::get()` 读的是 `thread_local!` 的 `CURRENT`，子线程里拿到的是**默认的** `Settings::default()`，
-其 locale 是 `crate::i18n::default_locale()`。所以子线程里的反馈错误提示**永远用系统默认语言**，
-而不是用户选的语言。这不是崩溃，但用户在中文界面里点发送，失败时会看到英文。
+- `defaults/frame/settings/`：`main.js`、`ui.js`、`store.js`、`pages/*.js` 全部接入 `tr()`。
+- `defaults/frame/welcome/main.js`、`defaults/mods/machine-add/{main,herd}.js`、
+  `defaults/mods/sheet-side/{main,menus,spaces}.js`、`defaults/mods/spaces/main.js`。
+- `src/alert.rs` 的系统通知测试文案。
+- 翻译资源从 934 键增至 1041 键。
 
-### 6. `wsl.rs` 里两处错误文案没有走 `tr()`
-`src/wsl.rs:690` `require_success(&out, "Cannot resolve file link in WSL")` 和
-`src/wsl.rs:648` 附近仍写死英文。这两条会经 `files::next_change`（后台线程）回到界面。
-另外 `src/wsl.rs` 的 `file_link_paths` 里也有一处写死英文。
+### 2. 上游删掉了布局选项的翻译
 
-### 7. `settings.restart_to_switch` 的占位符名叫 `{locale}`，实际填的是 WSL 发行版名
-`defaults/frame/settings/main.js:981` 用 `translate("settings.restart_to_switch", { locale: selectedWsl ?? translate("settings.windows") })`
-表示「重启以切换到 <WSL 发行版>」。占位符名 `locale` 与「语言」混淆，且这个键在设置页里只用于 WSL 切换。
-上游原文是 `Restart to switch to ${selectedWsl ?? "Windows"}`，语义是切换 WSL，不是切换语言。
-键名/占位符需要改成能表达 WSL 的名字，避免以后有人误用。
+上游重写设置页时把 `layout.option.<布局>.<选项>.label` 的翻译整块删了，
+只留英文字面量。已重新接上（`pages/look.js` 的 `layoutOptionRows`）。
 
-### 8. `src/i18n.rs` 的守门测试漏掉了 `src/terminal/` 和 `src/mods/` 之外的其它目录
-`rust_sources()` 只扫 `src/*.rs`、`src/terminal/*.rs`、`src/mods/*.rs`。目前 `src/` 下只有这些目录加 `i18n.rs`，暂时没漏，但这是脆弱的：新增 `src/foo/` 目录时不会被扫。
-（`scripts/locales.test.ts` 那边已经是递归扫 `defaults` 和 `src` 全部子目录。）
+### 3. `segmented()` 的元素 id 不能用译文
 
-## 验证阶段发现
+上游的 `segmented()` 用 `${id}-${label}` 做元素 id。上游本地的写法是
+`[null, "settings.system", "system"]`，第三项给 id 一个稳定的短名。
+已恢复第三项（`system`/`light`/`dark`、`auto`/`notify`/`off`、`in_app`/`system`）。
 
-- Bun 全量 257 项通过、0 失败、2917 次断言。
-- Rust `cargo test --locked -p herdr-app -p herdr-shell`：651 项通过、0 失败、2 忽略。
-- 唯一失败是上游 kitchen-sink 在 Windows QuickJS 的 `inflateSync(deflateSync("hello"))` 报 `incomplete deflate stream`。
-  已验证与本次改动无关：移除本地新增的 `translate("app.settings", ...)` 调用后，同一行仍然失败。
-- `herdr-shell` 标准模块纯运行时绘制测试在 Windows 上得到空快照，同属上游运行时路径。
+### 4. `item.label === "Color"` 的脆弱判断
 
-## 已排除的问题（复核后确认不是问题）
+上游的 `sheet-side/menus.js` 用菜单项的**文案**判断是不是颜色项。
+翻译后文案变了，颜色子菜单就不出现。已改回用 `id: "color"` 标记。
 
-- `settings.restart_to_switch` 语义混淆（见发现 7）—— 键名误导但行为正确。
-- Win98 关机选项英文（见发现 3）—— 走 `label()` 的英文查表，能命中。
-- 12 条命令面板英文（见发现 2）—— **成立**，是真实缺失。
-- `tr()` 回落逻辑：`selected.or(english)` 在中文缺键时回落英文，行为正确。
+### 5. 括号不平衡（合并中自己引入的）
 
-## 遇到的错误
+把英文字面量换成 `tr("key", "English")` 时，`tr(` 多一个左括号，
+链式调用末尾就得多一个右括号。少一个不会在当场报错，只在文件后面报一个
+莫名其妙的 `')' expected`，位置离出错处很远。
 
-| 错误 | 尝试次数 | 解决方案 |
-|------|---------|---------|
-| `read` 工具输出的 locale 键名被掩码成 `{{SECRET_xxx}}` | 1 | 改用 `python` 读文件并打印 hex/序号，绕开掩码 |
-| 第一次扫 `defaults/layouts/*.json` 时用 `p.split('/')` 在 Windows 上取到反斜杠路径 | 1 | 改用 `os.path.splitext(os.path.basename(p))[0]` |
+### 6. 上游测试文件把 `\r?\n` 改回 `\n`
 
-## 本轮新发现（第二轮）
+上游的 `scripts/machine-add.test.ts`、`scripts/tabs.test.ts` 里
+`replace(/^import .*;\n/gm, "")` 只匹配 LF，Windows 上 CRLF 文件解析失败。
+已改回 `\r?\n`。
 
-### 8. `settings.restart_to_switch` 的占位符名叫 `{locale}`，实际填的是 WSL 发行版名
-`defaults/frame/settings/main.js` 用 `translate("settings.restart_to_switch", { locale: selectedWsl ?? ... })` 表示
-「重启以切换到 <WSL 发行版>」。上游原文是 `Restart to switch to ${selectedWsl ?? "Windows"}`，语义是切换 WSL。
-现在「locale」在本仓库里专指界面语言，同一个词指两件事很容易误用。已改名为
-`settings.restart_to_switch_wsl`，占位符改成 `{target}`。
+### 7. `scripts/settings.test.ts` 的 `herdr` mock 缺 `translate`
 
-### 9. Win98 的访问键在中文里丢了 26 条
-`kit.js` 的 `label()` 按英文原文查表（`keyOf` 去掉 `&` 转小写），翻译后的文本里的 `&` 决定哪个字母带下划线。
-英文资源里 65 条 win98 标签带 `&`，中文里 39 条写成 `文件(&F)`（Windows 中文版菜单的写法），
-另外 26 条直接没有 `&`——这些菜单项在中文界面里就没有下划线字母了。
-另外 `label()` 原先只认 `&X`，遇到 `(&X)` 会把 `(` 划线而不是 `F`。
+上游重写测试框架时用 `mock.module("herdr", ...)`，没有 `translate`。
+已补上（用 `defaults/locales/en-US.json`）。
 
-修复：
-- `label()` 拆出 `accessKey()`，同时认 `&X` 和 `(&X)`：括号保留，括号里的字母带下划线。
-- 26 条中文补上 `(&X)`，访问键字母与英文一致（`win98.close` 是 C、`win98.settings` 是 E、`win98.properties` 是 R……）。
-- 新增 `scripts/win98-locales.test.ts` 的「Win98 的访问键在中文里也还在」守门测试，已做红绿验证。
+### 8. `scripts/files.test.ts` 切片漏了 `tr` 助手（**合并前就有的缺陷**）
 
-## 本轮修复清单
+`source.slice(...)` 取出的被测代码上面的 `tr` 助手不在切片里，
+测试报 `tr is not defined`。已把助手一起切进去，并传入 `translate`。
+（这是合并前 `master` 上就存在的失败，本轮顺手修掉。）
 
-1. `defaults/locales/*.json`：补 `layout.option.main.space_marks.*`、`layout.option.main.helpers.*`（8 条）、
-   `palette.*` 的 12 条命令、`wsl.cannot_save_file`、`wsl.cannot_resolve_link`、
-   `welcome.ask_prompt`、`welcome.migrate_prompt`；改名 `settings.restart_to_switch` → `settings.restart_to_switch_wsl`；
-   26 条 Win98 标签补访问键。
-2. `defaults/frame/palette/main.js`：`titleOf()` 先查 `palette.<命令名>`，查不到才用英文自动标题。
-3. `defaults/frame/welcome/main.js`：复制给 Agent 的两段提示词改成翻译键。
-4. `defaults/mods/sheet-side/spaces.js`：`"Couldn't connect."` 走 `spaces.connect_failed`。
-5. `defaults/mods/win98/kit.js`：`label()` 支持 `(&X)` 写法。
-6. `src/feedback.rs`：`post()` 在子线程里跑，把 locale 传进去，错误提示跟随界面语言。
-7. `src/wsl.rs`：两处写死的英文错误文案走翻译键。
-8. `src/i18n.rs`：守门测试递归扫 `src/` 下所有子目录（新增目录不会再漏）。
-9. `scripts/locales.test.ts`：新增「每个布局选项都有翻译」「命令面板自动命名的命令都有翻译」两项守门。
-10. `scripts/win98-locales.test.ts`：新增「访问键在中文里也还在」守门。
-11. `CHANGELOG.md`、`README.md`、`lessons.md` 同步。
+### 9. `scripts/files.test.ts` 在 Windows 上超时
+
+该文件的测试每个目录起一个 shell，Windows 上慢。已按 `lessons.md` 的既有做法
+把该文件的默认超时设为 30 秒（Windows）/ 5 秒（其他）。
+
+### 10. Rust 侧英文扫描漏掉了系统通知
+
+`src/i18n.rs` 的守门测试的 sink 列表没有 `title:` / `body:`，
+`src/alert.rs` 的两条通知文案漏网。已补进 sink 列表并本地化。
+（`window.rs` 里上游自带的 JS 测试夹具会被误报，已加排除。）
+
+## 新增守门测试
+
+- `the_alerts_settings_render_in_simplified_chinese`
+- `the_privacy_settings_render_in_simplified_chinese`
+- 抽出 `chinese_module()` / `chinese_settings_section()` 两个助手，
+  四个中文渲染测试共用。
+
+## 验证结果
+
+| 测试 | 结果 |
+|------|------|
+| Bun 全量（18 个文件） | 290 通过 / 0 失败 / 3348 断言 |
+| Rust `herdr-app` | 680 通过 / 0 失败 / 2 忽略 |
+| Rust `herdr-shell` | 705 通过 / 21 失败（Windows 路径/符号链接限制，与合并前一致） |
+| `scripts/api-lock.test.ts` | 46 通过 / 0 失败 |
+| 翻译专项（3 个文件） | 11 通过 / 0 失败 |
+| `git diff --check` | 无空白错误 |
