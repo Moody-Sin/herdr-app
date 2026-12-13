@@ -4095,7 +4095,7 @@ impl AppWindow {
                     Err(e) => return self.fail(format!("layout: {e}")),
                 };
                 if layout_sync::without_clicks(&self.chrome, &n) != self.chrome {
-                    return self.fail("Only supported click/look fields can change on Herdr's own layouts: clone one for other changes");
+                    return self.fail(tr("window.layout_edit_not_allowed", &[]));
                 }
                 let mut state = layout_sync::State::between(&self.file_chrome, &n);
                 if n.look.theme == self.chrome.look.theme {
@@ -4136,7 +4136,7 @@ impl AppWindow {
                     return self.fail(format!("{id:?} needs the mod {mod_name}"));
                 }
                 if self.option_binds(id, "hidden") {
-                    return self.fail(format!("{id:?} visibility is set by a layout option in Settings → Look"));
+                    return self.fail(tr("window.option_binds_visibility", &[("id", &id)]));
                 }
                 let Some(n) = self.chrome_mut().find_mut(id) else { return self.fail(format!("no node {id:?} in the shown layout")) };
                 n.hidden = match name {
@@ -4148,7 +4148,7 @@ impl AppWindow {
             "layout.resize" => {
                 let id = Self::arg(a, "id").unwrap_or_default();
                 if self.option_binds(id, "size") {
-                    return self.fail(format!("{id:?} size is set by a layout option in Settings → Look"));
+                    return self.fail(tr("window.option_binds_size", &[("id", &id)]));
                 }
                 let Some(n) = self.find_node_mut(id) else { return self.fail(format!("no node {id:?}")) };
                 if let Some(px) = a.get("px").and_then(Value::as_f64) {
@@ -4160,7 +4160,7 @@ impl AppWindow {
             "layout.reset" => {
                 let name = Self::owned(a, "name").unwrap_or_else(|| self.layout_name.clone());
                 let Some((_, text)) = LAYOUTS.iter().find(|(n, _)| *n == name) else {
-                    return self.fail(format!("{name:?} isn't a layout Herdr ships"));
+                    return self.fail(tr("window.not_a_shipped_layout", &[("name", &name)]));
                 };
                 // Theirs is kept under a name nothing else has (never over an older one).
                 if layout_path(&name).exists() {
@@ -6658,6 +6658,7 @@ mod tests {
     #[test]
     fn wsl_reconnect_wait_shows_status_after_three_failures_and_caps_backoff() {
         use std::time::Duration;
+        let _guard = crate::i18n::LanguageGuard::english();
         assert_eq!(super::reconnect_wait(Some("Ubuntu"), 0), (Duration::from_secs(1), None));
         assert_eq!(super::reconnect_wait(Some("Ubuntu"), 2), (Duration::from_secs(3), None));
         assert_eq!(super::reconnect_wait(Some("Ubuntu"), 3), (Duration::from_secs(4), Some("Waiting for WSL (Ubuntu)…".into())));
@@ -7162,6 +7163,7 @@ mod tests {
 
     #[test]
     fn early_launch_failures_show_exit_code_and_last_output_lines() {
+        let _guard = crate::i18n::LanguageGuard::english();
         let mut record = serde_json::json!({"reason":"exited", "exit_code":127, "created_ms":1000, "finished_ms":3000});
         assert_eq!(super::launch_failure(&record, "old\none\ntwo\nthree\nfour\nfive\n\n").as_deref(), Some("Exit code 127\none\ntwo\nthree\nfour\nfive"));
         assert_eq!(super::launch_failure(&record, "").as_deref(), Some("Exit code 127"));

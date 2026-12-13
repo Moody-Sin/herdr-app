@@ -33,3 +33,9 @@
 - 翻译漏网的扫描要扫「上屏点」的完整清单：`.child(`、`.tooltip(`、`.placeholder(`、`title:`、`body:`、`eprintln!`、`Err(`、`ok_or(`、`Error::other(`。只扫 `.child(` 会漏掉终端查找栏（`.placeholder("Find in terminal")`）和命令行提示（`eprintln!`）。
 - 扫描 Rust 源码里的漏翻时，要跳过 `#[cfg(test)] mod tests { ... }` 整块——测试 fixture 里的 `"title": "Build finished"` 不是用户可见文案。注意 `#[cfg(test)]` 和 `mod tests {` 是两行，切换标志时别 toggle 两次。
 - 扫「硬编码英文」时词数门槛要放宽到 2 个词：`"No matches"`、`"Too many symlinks"` 都是 2 个词的文案，3 个词门槛会漏掉。
+- 进程级的全局状态会让并行测试互相干扰。界面语言放在 `RwLock` 里（后台线程也要用），于是每个改语言的测试都在改**同一个**值：`cargo test --bins i18n::` 15 轮内必现随机失败（一个测试刚设成中文，另一个断言英文）。改全局状态的测试要拿一把进程内的锁（`i18n::LanguageGuard`），读它的测试也就被挡住了。
+- 会重发全局状态的代码路径也会打破这个隔离：`settings::set()` 每次安装设置都发布一次语言，于是一个只改了字体设置的测试会把另一个测试选的语言改回英文。测试里不该由被测代码去发布全局状态——`cfg(test)` 下跳过。
+- 「读设置」不等于「写设置」。`settings::load_person()` 在文件缺失时会**创建** settings.json。启动时为了读出界面语言而调它，就把「首次启动」变成了「已安装」：`fresh` 永远是 `false`，按屏幕宽度与系统文字大小定的初始缩放再也不生效。读语言要用只读的 `peek_locale()`。
+- 漏翻扫描里「占位符开头的整句」也会漏。门槛是「首字母大写 + 至少两个词 + 不含 `/ \ _ { }`」时，`{id:?} visibility is set by a layout option in Settings → Look` 因为含 `{` 被当成占位符跳过了。扫描要另外匹配「以 `{名字}` 或 `{名字:?}` 开头、后面跟着大写词的整句」。
+- 文档检查器会把命令行示例里的 `herdr-app` 当成应用二进制：`cargo test -p herdr-app <filter>` 里的 `-p herdr-app` 会被误认成调用应用，于是报「unknown command or flag: <filter>」。写文档里的 cargo 命令时用 `--package=herdr-app`，中间没有空格，检查器就不会误判。
+- Windows 上 `git config core.autocrlf` 为 true，`docs/commands.md` 在工作区是 CRLF，`bun scripts/docs.ts check` 会误报生成页过期；`just docs-check` 只在 Linux 上跑。仓库里的文件存的是 LF，改 `core.autocrlf` 前后 `docs.ts check` 的结果不同，别把它当成真的过期。

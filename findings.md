@@ -1,4 +1,4 @@
-# 发现与决策 — 第二轮复核（独立复核，不采信上一轮结论）
+# 发现与决策 — 第三轮复核（独立复核，不采信前两轮结论）
 
 ## 需求
 
@@ -9,110 +9,135 @@
 
 ## 上游差异概况
 
-- 上游 `upstream/master` = `3b155aa`，本地 `master` = `4d31a47`，本地领先 34 个提交。
-- `git rev-list --left-right --count upstream/master...master` = `0  34`：上游无新提交，本地基线已是最新。
-- 差异规模：`git diff --stat upstream/master..master` = 103 文件，+5153 / −1118。
+- 上游 `upstream/master` = `3b155aa`，本地 `master` = `ffb7bde`，本地领先 35 个提交。
+- `git rev-list --left-right --count upstream/master...master` = `0  35`：上游无新提交。
+- 差异规模：`git diff --stat upstream/master..master` = 106 文件，+5321 / −1131。
 
 ## 本轮基线测试
 
 | 测试 | 结果 |
 |------|------|
-| Bun 全量（18 文件） | 290 通过 / 0 失败 / 3351 断言 |
-| Rust `herdr-app --bins` | 683 通过 / 0 失败 / 2 忽略 |
-| Rust `herdr-app --test kitchen_sink` | 1 失败（`incomplete deflate stream`） |
-
-`kitchen_sink` 的失败是上游 Windows QuickJS 的 zlib 限制（`lessons.md` 已记录，
-vendored `llrt_utils` 的 `ObjectBytes` 路径），与应用本地化无关。
+| Bun 全量（18 文件） | 290 通过 / 0 失败 |
+| Rust `herdr-app --bins` | 686 通过 / 0 失败 / 2 忽略 |
+| Rust `herdr-app --test api_lock` | 2 通过 / 0 失败 |
 
 ## 本轮发现的问题
 
-### A. 破坏性 Bug（必须修）
+### A. 破坏性 Bug
 
-#### A1. `tr()` 在后台线程读到的是默认语言（thread_local）
+#### A1. 启动时读语言会创建 settings.json，首次启动的缩放再也不生效
 
-`src/settings.rs` 的 `CURRENT` 是 `thread_local!`。`src/window.rs` 的 `tr()` 读
-`settings::get().locale`，所以**任何不在 UI 线程上调用 `tr()` 的地方，拿到的都是
-`Settings::default()` 的语言**（`crate::i18n::default_locale()`），而不是用户选的语言。
+`src/main.rs` 在计算 `fresh` **之前**调用 `settings::load_person()` 来发布界面语言，
+而 `load_person()` 在 settings.json 缺失时会**写入**默认设置。于是：
 
-已确认走后台线程的调用点：
+1. 启动 → `load_person()` 创建了 settings.json
+2. `let fresh = !settings::path().exists();` → 永远 `false`
+3. `if fresh { let zoom = settings::first_zoom(width); ... }` → 永远不执行
 
-| 位置 | 线程 | 后果 |
-|------|------|------|
-| `src/mod_files.rs:142` `write_text` → `write_in_namespace` → `write()` | `std::thread::spawn` | 写入失败（文件被外部改过 / 太大 / 没有父目录）的提示永远英文 |
-| `src/mod_files.rs:112` `read_with` → `read()` | `std::thread::spawn` | 读取失败提示永远英文 |
-| `src/terminal.rs:903` `cx.background_executor().spawn` → `linux_path_if_active` | 后台执行器 | WSL 路径转换失败提示永远英文 |
-| `src/terminal.rs:945` `cx.background_executor().spawn` → `drag_paths::upload_refusal` | 后台执行器 | 「不支持复制文件夹到另一台设备」永远英文 |
-| `src/terminal.rs:902-905` `linux_path_if_active` → `wsl::linux_path` → `convert_path_uncached` | 后台执行器 | 同上 |
-| `src/mods.rs:1527` `std::thread::spawn` → `linux_path_if_active` | `std::thread::spawn` | 同上 |
+按屏幕宽度与系统文字大小（GNOME 的大字、Windows 的「放大文字」）定的初始缩放，
+在本地这一版里完全失效。上一轮把语言从 `thread_local!` 挪到进程级时引入了这个顺序问题。
 
-`src/feedback.rs` 已经用 `tr_in(locale, ...)` 显式传语言，是这个 bug 的正确写法；
-`src/wsl.rs` 的 `tr()` 调用在 `run_wsl_timed`（同步）里，通常在 UI 线程，但
-`src/mod_files.rs` 的 `write_in_namespace` 会从后台线程走到 `crate::wsl::write_text`。
+修法：新增 `settings::peek_locale()`（只读不写），`main.rs` 用它发布语言。
 
-修法（最小）：给 `tr()` 一个显式的 locale 变体，后台线程把 locale 传进去。
-`settings::get()` 在后台线程读不到用户设置，但 `Person`/`Settings` 可以提前快照。
+#### A2. 进程级语言状态让并行测试互相干扰
+
+`i18n::CURRENT` 是进程级的 `RwLock`（这是对的：后台线程也要用界面语言）。
+但每个改语言的测试都在改**同一个**值：
+
+- `i18n::tests::the_language_is_the_same_on_every_thread` 设成 `zh-CN`
+- `i18n::tests::an_unsupported_language_follows_the_system` 断言 `en-US`
+- `mod_files::tests::a_write_that_fails_on_another_thread_speaks_the_chosen_language` 设成 `zh-CN`
+
+实测：`cargo test --locked --bins i18n::` 连跑 15 轮，第 9 轮出现
+`an_unsupported_language_follows_the_system` 失败（`left: "zh-CN", right: "en-US"`）。
+全量 `--bins` 偶发 `the_rust_side_shows_no_english_of_its_own` 失败。
+
+#### A3. `settings::set()` 会重发语言，冲掉别的测试选的语言
+
+`settings::set()` 每次安装设置都调 `crate::i18n::set_locale(Some(&s.locale))`。
+`src/terminal.rs` 的字体测试只改字体，但它顺带把全局语言重置成 `en-US`——
+如果另一个测试正在断言中文，就被它改掉了。
+
+修法：`cfg(test)` 下 `settings::set()` 不再发布语言（测试自己选）。
 
 ### B. 漏翻译
 
-#### B1. `settings.appearance` 语义漂移
+Rust 侧漏翻扫描的门槛是「首字母大写 + 至少两个词 + 不含 `/ \ _ { }`」。
+下面三条以 `{` 开头，被当成占位符跳过了：
 
-- `settings.appearance`（英文 "Appearance"，中文"配色"）用在设置 › 外观 的分组标题，
-  而 `settings.look`（英文 "Look"，中文"外观"）是侧栏那一项的名字。
-  中文里"外观"指 Look，"配色"指 Appearance——但英文界面上 Look/Appearance 是父子关系，
-  中文翻成「外观/配色」会让分组标题读成「配色」而它下面其实是「配色模式」这一项。
-  → 分组标题应译为「外观」，与 `settings.look` 同义，或改用独立键。
+| 位置 | 英文 |
+|------|------|
+| `src/window.rs` | `{id:?} visibility is set by a layout option in Settings → Look` |
+| `src/window.rs` | `{id:?} size is set by a layout option in Settings → Look` |
+| `src/window.rs` | `{name:?} isn't a layout Herdr ships` |
 
-#### B2. 字体选择器的 "Default (JetBrains Mono)" 未翻译
+第四条不在上表里，是加严扫描后才发现的：
 
-`defaults/frame/settings/pages/look.js:364`：
-```js
-.when(!q, (el) => el.child(item(`st-fd-${which}`, `Default (${def})`, def, ...)))
-```
-这是硬编码英文模板，中文界面显示 `Default (JetBrains Mono)`。
-`scripts/locale-coverage.test.ts` 扫不到它（用的是模板字符串且带 `${}`）。
+| 位置 | 英文 |
+|------|------|
+| `src/window.rs` | `Only supported click/look fields can change on Herdr's own layouts: clone one for other changes` |
 
-#### B3. `palette` 的 "Layout: X" / "Theme: X" 已是模板，但走的是 `label()`
+### C. 文档门禁失败（CI 会红）
 
-`defaults/frame/palette/main.js:162,171` 用 `label("palette.layout", \`Layout: ${t}\`)`，
-`palette.layout` / `palette.theme` 键都在，中文译文是「布局：{name}」「主题：{name}」。
-这条没问题，但 `palette.placeholder` 的 `label()` 走的是 `translate(key)` 无 args。
-已核对无误。
+`README.md` 里的 `cargo test -p herdr-app the_rust_side_shows_no_english_of_its_own`
+被 `scripts/docs.ts` 的示例检查器误认成调用应用二进制
+（它的正则 `[\w./-]+/herdr-app` 匹配 `-p herdr-app` 后面的一切），
+报 `unknown command or flag: the_rust_side_shows_no_english_of_its_own`。
 
-#### B4. `agents.sort.*` 的 fallback 英文残留
+`git stash` 对照确认这是本地这一版引入的（上游 README 没有这句），
+`just docs-check` 在 Linux CI 上会失败。
 
-`defaults/mods/agents/main.js:71`：
-```js
-const sortLabel = (s) => translate(s.label) === s.label ? s.fallback : translate(s.label);
-```
-键 `agents.sort.priority` / `agents.sort.grouped` 都在，中文译文有。
-但 `sortLabel` 在**模块级常量**里被 `SORTS` 引用——`SORTS` 是模块加载时求值的常量数组，
-里面存的是键（不是译文），所以切换语言后 `translate` 会重新求值。这一点是对的。
-**待复核**：`translate` 是否在每次 render 都重新调用（不是缓存）。
+### D. 未采纳：命令协议错误保持英文
 
-### C. API 兼容性
+`self.fail(...)` 的错误串会同时出现在**两处**：
 
-- `api/herdr.d.ts` 与 `api/released/herdr.d.ts` 内容一致（除 CRLF/LF 行尾差异），
-  `translate()` 已加进两处。
-- `api/gpui-kit.d.ts` 与 `api/released/gpui-kit.d.ts` 只有行尾差异（LF vs CRLF），
-  上游本身就是这样（`cmp` 上游两个文件相同，本地 `api/gpui-kit.d.ts` 是 LF、
-  `api/released/gpui-kit.d.ts` 是 CRLF），**上游提交时就有的差异**，不是本地引入的。
-  但 `just pre-release` 用 `cmp -s` 比较，会因此失败。需要确认。
-- `defaults/herdr.d.ts` 与 `api/herdr.d.ts` 有 2 行注释差异（"Live: a copy that read a key..."），
-  上游本身也有这个差异（`defaults` 比 `api/` 新），不是本地引入的。
+- 人的界面：toast（标题已翻译：`window.command_failed`）
+- Agent 的协议：`{"error": "..."}`（`defaults/AGENTS.md` 第 938 行写明了这是协议）
 
-### D. 翻译质量（措辞）
+把协议错误也翻译会改变 Agent 读到的内容。设计文档明确「不修改命令名称、参数、
+设置 JSON 键的既有语义」，所以这些错误串保持英文，只翻译真正的人类标签。
 
-- `settings.available` = "{version} 可用。"——上一轮从「已发布」改回「可用」，正确。
-- `welcome.more_examples_body` 中文是「设置 › 外观 还有更多可以试用…」，英文是
-  "Settings › Look has more layouts…"。中文里 Look 已译作「外观」，一致。
-- `settings.language` 中文「界面语言」，英文 "Language"。在设置 › 外观 里作为分组行标题，
-  「界面语言」更准确，可接受。
+## 修法
 
-### E. 未发现问题的项（已核对）
+### A1：读语言只读不写
 
-- Rust 侧「上屏点」扫描：0 处漏翻英文（唯一命中是测试 fixture 里的 `systemNotify` 调用）。
-- JS 侧「上屏点」扫描：22 处命中全部是 fallback（`tr(key, "English")` 的第二参）
-  或已经是中文的键；`Default (${def})` 是唯一真正的漏翻。
-- Win98 静态标签：全部有中文翻译，访问键 `&X` 在中文里写成 `(&X)` 且保持一致。
-- 键集一致：英文 1044 / 中文 1043（差 `english.only`，故意）。
-- 占位符一致性：两个门禁都过。
+`settings::peek_locale()` 只解析文件里的 `locale` 字段，读不到就当没有。
+`main.rs` 用它发布语言，`fresh` 的计算回到干净状态。
+
+### A2/A3：改全局状态的测试要串行
+
+`i18n::LanguageGuard` 持一把进程内的 `Mutex`，改语言的测试拿住它，
+读语言的测试也就被挡住。守卫在 drop 时把语言放回原值。
+
+断言英文文案的测试（macOS 菜单项、WSL 等待提示、启动失败、符号链接）
+都拿一个 `LanguageGuard::english()`。
+
+### B：扫描要另外匹配「占位符开头」的整句
+
+在 `src/i18n.rs` 的漏翻扫描里加一条正则：
+`\{[a-z_][a-z0-9_]*(?::[^}]*)?\} [^"]*[A-Z][^"]*`（≥4 词）。
+红绿验证：把修复回退成英文，扫描确实报错。
+
+### C：文档里的 cargo 命令用 `--package=`
+
+`cargo test --package=herdr-app <filter>` 里的 `herdr-app` 前面是 `=`，
+检查器的正则要求前面是 `/` 或路径字符，因此不会误判。
+
+## 验证结果
+
+| 测试 | 结果 |
+|------|------|
+| Bun 全量（18 文件） | 290 通过 / 0 失败 / 3365 断言 |
+| Rust `herdr-app --bins` | 687 通过 / 0 失败 / 2 忽略（基线 686，+1） |
+| Rust `i18n::` 子集连跑 30 轮 | 0 失败（修复前 15 轮内必现） |
+| Rust `herdr-app --test api_lock` | 2 通过 / 0 失败 |
+| `bun scripts/docs.ts check` | 通过 |
+| 端到端（隔离 `HERDR_APP_HOME`） | `--help` / `ls` 不再创建 settings.json |
+
+## 翻译审查结论
+
+- 键集：en 1057 / zh 1056（差 `english.only`，故意）；占位符全一致。
+- 同英文不同译文 3 组（`Done` / `System` / `None`）逐条核对，语义均正确。
+- 术语一致性：Terminal/Space/Tab/Pane/Layout/Mod/Search/Close 等 20 组全部一致。
+- 独立扫描（不复用门禁）Rust 与 JS 的上屏点：除本轮修的 4 处外无漏翻；
+  JS 侧剩下的都是产品名、颜色或协议串（`Herdr 98`、`#ffffff`、`user@host`）。

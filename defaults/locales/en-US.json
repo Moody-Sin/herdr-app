@@ -1052,5 +1052,9 @@
   "terminal.pasted_image": "the pasted image",
   "control.feedback_needs_window": "Herdr must be open to review and send this feedback. Nothing was sent; core version and layout will reflect the open window.",
   "files.too_many_symlinks": "Too many symlinks",
-  "wsl.cannot_convert_path": "Cannot convert {path} for WSL: {reason}"
+  "wsl.cannot_convert_path": "Cannot convert {path} for WSL: {reason}",
+  "window.option_binds_visibility": "{id} visibility is set by a layout option in Settings › Look",
+  "window.option_binds_size": "{id} size is set by a layout option in Settings › Look",
+  "window.layout_edit_not_allowed": "Only supported click/look fields can change on Herdr's own layouts: clone one for other changes",
+  "window.not_a_shipped_layout": "{name} isn't a layout Herdr ships"
 }

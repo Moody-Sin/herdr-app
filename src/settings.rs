@@ -789,6 +789,24 @@ pub fn load_person() -> Result<Person, String> {
     parse_person(&text)
 }
 
+/// The language in settings.json, without writing the file.
+///
+/// A first start has no settings.json yet, and creating it here would make
+/// the app look like it was set up before it picks its first zoom.
+pub fn peek_locale() -> Option<String> {
+    peek_locale_at(&path())
+}
+
+/// The language in a settings.json file, without writing it.
+fn peek_locale_at(path: &std::path::Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str::<serde_json::Value>(&text)
+        .ok()?
+        .get("locale")?
+        .as_str()
+        .map(str::to_owned)
+}
+
 #[derive(Default, Deserialize)]
 pub struct ConnectionChoices {
     pub wsl: Option<String>,
@@ -960,6 +978,9 @@ pub fn set(s: Settings) -> bool {
     });
     // The language is one setting for the whole app: publish it before the
     // settings land, so a thread that is already running answers in it.
+    // A test chooses the language itself, and the settings it installs would
+    // otherwise change it under the test that is reading it.
+    #[cfg(not(test))]
     crate::i18n::set_locale(Some(&s.locale));
     CURRENT.with(|c| {
         // Read the theme even when the settings are the same: its file may
@@ -1129,6 +1150,27 @@ mod tests {
         assert_eq!(Settings::compose(&chinese, &crate::layout::Look::default(), true).locale, "zh-CN");
         let invalid: Person = serde_json::from_str(r#"{"locale":"fr-FR"}"#).unwrap();
         assert_eq!(Settings::compose(&invalid, &crate::layout::Look::default(), true).locale, crate::i18n::default_locale());
+    }
+
+    /// Reading the language at startup must not write settings.json.
+    ///
+    /// A first start writes it later, and it needs to know it was a first
+    /// start: the app picks its zoom from the screen and the system's text
+    /// size only then.
+    #[test]
+    fn reading_the_language_does_not_create_settings_json() {
+        let root = crate::test_tmp().join(format!("herdr-settings-locale-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("settings.json");
+        assert_eq!(peek_locale_at(&path), None);
+        assert!(!path.exists(), "reading the language wrote settings.json");
+        std::fs::write(&path, r#"{"locale":"zh-CN"}"#).unwrap();
+        assert_eq!(peek_locale_at(&path).as_deref(), Some("zh-CN"));
+        std::fs::write(&path, r#"{"locale":"fr-FR"}"#).unwrap();
+        assert_eq!(peek_locale_at(&path).as_deref(), Some("fr-FR"));
+        std::fs::write(&path, r#"{"zoom":1.2}"#).unwrap();
+        assert_eq!(peek_locale_at(&path), None);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

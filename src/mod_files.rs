@@ -186,6 +186,7 @@ mod tests {
     #[test]
     fn a_symlink_to_a_fifo_is_rejected_without_waiting_for_a_writer() {
         use std::{ffi::CString, os::unix::{ffi::OsStrExt, fs::symlink}, time::Duration};
+        let _guard = crate::i18n::LanguageGuard::english();
         let root = crate::test_tmp().join(format!("herdr-app-preview-fifo-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let fifo = root.join("pipe");
@@ -205,6 +206,7 @@ mod tests {
     /// read them would get the default instead.
     #[test]
     fn a_write_that_fails_on_another_thread_speaks_the_chosen_language() {
+        let _guard = crate::i18n::LanguageGuard::set("zh-CN");
         let root = crate::test_tmp().join(format!("herdr-app-files-locale-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("todo.md");

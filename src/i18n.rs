@@ -27,6 +27,48 @@ pub fn set_locale(locale: Option<&str>) {
     }
 }
 
+/// Holds the language still while a test changes it.
+///
+/// The language is one value for the whole process, so the tests that set it
+/// share it: without this they would change it under each other.
+#[cfg(test)]
+pub(crate) struct LanguageGuard {
+    _lock: std::sync::MutexGuard<'static, ()>,
+    previous: &'static str,
+}
+
+#[cfg(test)]
+impl LanguageGuard {
+    /// Holds the language at a choice for as long as the guard lives.
+    pub(crate) fn set(locale: &str) -> Self {
+        let lock = language_lock();
+        let previous = current_locale();
+        set_locale(Some(locale));
+        Self { _lock: lock, previous }
+    }
+
+    /// Holds the language at English for as long as the guard lives.
+    pub(crate) fn english() -> Self {
+        Self::set(DEFAULT_LOCALE)
+    }
+}
+
+#[cfg(test)]
+impl Drop for LanguageGuard {
+    fn drop(&mut self) {
+        set_locale(Some(self.previous));
+    }
+}
+
+/// The lock the language tests share.
+#[cfg(test)]
+fn language_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: OnceLock<std::sync::Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 const EN_US: &str = include_str!("../defaults/locales/en-US.json");
 const ZH_CN: &str = include_str!("../defaults/locales/zh-CN.json");
 
@@ -184,7 +226,9 @@ mod tests {
     /// thread that read them would get the default instead.
     #[test]
     fn the_language_is_the_same_on_every_thread() {
-        set_locale(Some("zh-CN"));
+        // The language is one value for the whole process, so the tests that
+        // set it share it: they run one at a time.
+        let _guard = super::LanguageGuard::set("zh-CN");
         let seen = std::thread::spawn(current_locale).join().unwrap();
         assert_eq!(seen, "zh-CN");
         assert_eq!(text(seen, "app.settings", &BTreeMap::new()), "设置");
@@ -194,6 +238,7 @@ mod tests {
 
     #[test]
     fn an_unsupported_language_follows_the_system() {
+        let _guard = super::LanguageGuard::english();
         set_locale(Some("fr-FR"));
         assert_eq!(current_locale(), default_locale());
         set_locale(Some("zh-CN"));
@@ -337,6 +382,19 @@ mod tests {
                         continue;
                     }
                     // A path, a command or a name is not a message.
+                    if literal.contains('/') || literal.contains('\\') || literal.contains('_') {
+                        continue;
+                    }
+                    leftovers.push(format!("{}:{}: {trimmed}", path.display(), number + 1));
+                }
+                // A message that starts with a placeholder is a message too:
+                // `{id} size is set by a layout option` reads as English.
+                for found in regex::Regex::new(r#"\{[a-z_][a-z0-9_]*(?::[^}]*)?\} [^"]*[A-Z][^"]*"#).unwrap().find_iter(&line) {
+                    let literal = found.as_str().trim_matches('"');
+                    let words: Vec<&str> = literal.split(' ').collect();
+                    if words.len() < 4 {
+                        continue;
+                    }
                     if literal.contains('/') || literal.contains('\\') || literal.contains('_') {
                         continue;
                     }

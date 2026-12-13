@@ -1051,5 +1051,9 @@
   "terminal.pasted_image": "粘贴的图片",
   "control.feedback_needs_window": "必须先打开 Herdr 才能审阅并发送反馈。没有发送任何内容；核心版本与布局会反映当前打开的窗口。",
   "files.too_many_symlinks": "符号链接过多",
-  "wsl.cannot_convert_path": "无法为 WSL 转换 {path}：{reason}"
+  "wsl.cannot_convert_path": "无法为 WSL 转换 {path}：{reason}",
+  "window.option_binds_visibility": "{id} 的显示方式由「设置 › 外观」里的布局选项决定",
+  "window.option_binds_size": "{id} 的尺寸由「设置 › 外观」里的布局选项决定",
+  "window.layout_edit_not_allowed": "Herdr 内置布局只能改动受支持的点击与外观字段：其他改动请先复制一份",
+  "window.not_a_shipped_layout": "{name} 不是 Herdr 内置的布局"
 }

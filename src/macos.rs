@@ -176,6 +176,7 @@ mod tests {
     /// A renamed command would leave an item that does nothing.
     #[test]
     fn every_menu_item_runs_a_command() {
+        let _guard = crate::i18n::LanguageGuard::english();
         let menus = menus(&["main".into(), "terminals".into()], Some("main"));
         for (title, action) in all(&menus) {
             let Some(shell) = action.as_any().downcast_ref::<ShellAction>() else { continue };
@@ -192,6 +193,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[gpui::test]
     fn menu_items_show_the_shipped_keys(cx: &mut gpui::TestAppContext) {
+        let _guard = crate::i18n::LanguageGuard::english();
         let keymap = Keymap::new(cx.read(|cx| crate::keys::parse(crate::keys::DEFAULTS, cx)).unwrap());
         let menus = menus(&[], None);
         let items = all(&menus);
@@ -210,6 +212,7 @@ mod tests {
 
     #[gpui::test]
     fn clipboard_items_show_personal_keys(cx: &mut gpui::TestAppContext) {
+        let _guard = crate::i18n::LanguageGuard::english();
         let keymap = Keymap::new(cx.read(|cx| crate::keys::parse(r#"{"global":{"cmd-alt-c":"terminal.copy","cmd-alt-v":"terminal.paste"}}"#, cx)).unwrap());
         let items = all(&menus(&[], None));
         for (title, shortcut) in [("Copy", "cmd-alt-c"), ("Paste", "cmd-alt-v")] {
