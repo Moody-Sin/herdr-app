@@ -70,6 +70,9 @@ pub fn dispatch_edit(action: &ShellAction, terminal_focused: bool, window: &mut 
 
 /// GPUI registers the menu named "Window" as the app's windows menu, so
 /// macOS adds its own window items there (tiling, the window list).
+///
+/// The name stays "Window" in every language: macOS looks the menu up by that
+/// exact name, and a translated one leaves the app without its window menu.
 pub(crate) fn menus(layouts: &[String], shown: Option<&str>) -> Vec<Menu> {
     let layout_items = layouts
         .iter()
@@ -128,7 +131,7 @@ pub(crate) fn menus(layouts: &[String], shown: Option<&str>) -> Vec<Menu> {
             MenuItem::separator(),
             command("menu.macos_palette", "app.palette"),
         ]),
-        Menu::new(tr("menu.macos_window")).items([
+        Menu::new("Window").items([
             command("menu.macos_minimize", "window.minimize"),
             command("menu.macos_zoom", "window.maximize"),
             MenuItem::separator(),
@@ -187,6 +190,18 @@ mod tests {
             }
         }
         assert!(menus.iter().any(|m| m.name == "Window"));
+    }
+
+    /// macOS looks the window menu up by its exact name.
+    ///
+    /// A translated name leaves the app without the window menu: macOS adds
+    /// its own items (tiling, the window list) to the menu called "Window".
+    #[test]
+    fn the_window_menu_keeps_its_name_in_every_language() {
+        let _guard = crate::i18n::LanguageGuard::set("zh-CN");
+        let menus = menus(&[], None);
+        let names: Vec<&str> = menus.iter().map(|m| m.name.as_ref()).collect();
+        assert!(names.contains(&"Window"), "the window menu lost its name: {names:?}");
     }
 
     /// Items show the key the keymap binds to the same command.

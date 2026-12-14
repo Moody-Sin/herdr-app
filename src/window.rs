@@ -91,6 +91,19 @@ pub(crate) fn tr(key: &str, args: &[(&str, &str)]) -> String {
     crate::i18n::text(crate::i18n::current_locale(), key, &args)
 }
 
+/// A message an agent reads back as `{"error": "..."}`.
+///
+/// It stays English: the agent parses that text, so it must read the same
+/// whichever language the person picked. The toast that shows it has its own
+/// translated title.
+const PROTOCOL_NO_LAYOUT: &str = "This machine's layout is unavailable. Try again when it reconnects.";
+
+/// A message an agent reads back when a terminal's pane is already changing.
+const PROTOCOL_PANE_BUSY: &str = "This terminal already has a pane change in progress.";
+
+/// A message an agent reads back when a terminal's pane is on another machine.
+const PROTOCOL_PANE_OWN_MACHINE: &str = "A terminal's pane must stay on its own machine.";
+
 /// A machine's state, in the person's language.
 ///
 /// The state is an identifier the core reports (`asleep`, `needs_login`),
@@ -2972,13 +2985,16 @@ impl AppWindow {
     }
 
     /// The machine a space's terminals run on, None for this one.
+    ///
+    /// The message reaches an agent as `{"error": "..."}`: it stays English,
+    /// whichever language the person picked.
     fn require_document(&self, machine: Option<&str>) -> Result<(), String> {
         match self.documents.get(machine.unwrap_or("")) {
             Some(slot) if slot.available => Ok(()),
-            Some(slot) => Err(slot.error.clone().unwrap_or_else(|| tr("window.layout_unavailable_retry", &[]))),
+            Some(slot) => Err(slot.error.clone().unwrap_or_else(|| PROTOCOL_NO_LAYOUT.to_owned())),
             None => Err(match machine {
-                Some(m) => tr("window.no_machine", &[("name", m)]),
-                None => tr("window.layout_unavailable_retry", &[]),
+                Some(m) => format!("Herdr has no machine called {m}. See hc machine ls; machines added with --temp stay out of Herdr."),
+                None => PROTOCOL_NO_LAYOUT.to_owned(),
             }),
         }
     }
@@ -3322,11 +3338,11 @@ impl AppWindow {
             return Ok(json!({ "pane": p }));
         }
         if !self.live.contains_key(addr) { return Err(format!("no running terminal {addr:?}")); }
-        if self.changing_terminals.contains(addr) { return Err(tr("window.terminal_change_busy", &[])); }
+        if self.changing_terminals.contains(addr) { return Err(PROTOCOL_PANE_BUSY.to_owned()); }
         let space = self.model.active_space().map(|p| p.id.clone()).ok_or("no space to keep it in")?;
         let machine = self.machine_of(&space);
         if addr.split_once('/').map(|(m, _)| m) != machine.as_deref() {
-            return Err(tr("window.terminal_own_machine", &[]));
+            return Err(PROTOCOL_PANE_OWN_MACHINE.to_owned());
         }
         self.require_document(machine.as_deref())?;
         let target = matches!(place, "right" | "down").then(|| self.model.focused_pane()).flatten();
@@ -3346,7 +3362,7 @@ impl AppWindow {
     /// Parking changes labels/keep in the background; only a successful reply removes the pane.
     fn park_terminal(&mut self, addr: &str, window: &mut Window, cx: &mut Context<Self>) -> Result<Value, String> {
         self.require_document(addr.split_once('/').map(|(m, _)| m))?;
-        if self.changing_terminals.contains(addr) { return Err(tr("window.terminal_change_busy", &[])); }
+        if self.changing_terminals.contains(addr) { return Err(PROTOCOL_PANE_BUSY.to_owned()); }
         self.start_terminal_change(addr.to_owned(), TerminalChange::Park, window, cx);
         Ok(json!({"pending":true,"terminal":addr}))
     }
@@ -4128,7 +4144,7 @@ impl AppWindow {
                     Err(e) => return self.fail(format!("layout: {e}")),
                 };
                 if layout_sync::without_clicks(&self.chrome, &n) != self.chrome {
-                    return self.fail(tr("window.layout_edit_not_allowed", &[]));
+                    return self.fail("Only supported click/look fields can change on Herdr's own layouts: clone one for other changes");
                 }
                 let mut state = layout_sync::State::between(&self.file_chrome, &n);
                 if n.look.theme == self.chrome.look.theme {
@@ -4169,7 +4185,7 @@ impl AppWindow {
                     return self.fail(format!("{id:?} needs the mod {mod_name}"));
                 }
                 if self.option_binds(id, "hidden") {
-                    return self.fail(tr("window.option_binds_visibility", &[("id", &id)]));
+                    return self.fail(format!("{id:?} visibility is set by a layout option in Settings → Look"));
                 }
                 let Some(n) = self.chrome_mut().find_mut(id) else { return self.fail(format!("no node {id:?} in the shown layout")) };
                 n.hidden = match name {
@@ -4181,7 +4197,7 @@ impl AppWindow {
             "layout.resize" => {
                 let id = Self::arg(a, "id").unwrap_or_default();
                 if self.option_binds(id, "size") {
-                    return self.fail(tr("window.option_binds_size", &[("id", &id)]));
+                    return self.fail(format!("{id:?} size is set by a layout option in Settings → Look"));
                 }
                 let Some(n) = self.find_node_mut(id) else { return self.fail(format!("no node {id:?}")) };
                 if let Some(px) = a.get("px").and_then(Value::as_f64) {
@@ -4193,7 +4209,7 @@ impl AppWindow {
             "layout.reset" => {
                 let name = Self::owned(a, "name").unwrap_or_else(|| self.layout_name.clone());
                 let Some((_, text)) = LAYOUTS.iter().find(|(n, _)| *n == name) else {
-                    return self.fail(tr("window.not_a_shipped_layout", &[("name", &name)]));
+                    return self.fail(format!("{name:?} isn't a layout Herdr ships"));
                 };
                 // Theirs is kept under a name nothing else has (never over an older one).
                 if layout_path(&name).exists() {
@@ -4284,7 +4300,7 @@ impl AppWindow {
             }
             "app.check_updates" | "app.download_update" => {
                 if crate::update::disabled_by_env() {
-                    return self.fail(tr("window.updates_disabled_by_env", &[]));
+                    return self.fail("updates are disabled by HERDR_APP_NO_UPDATE");
                 }
                 let result = if name == "app.check_updates" { crate::update::check_now() } else { crate::update::download() };
                 if let Err(error) = result {
@@ -4294,10 +4310,10 @@ impl AppWindow {
             "app.test_notification" => cx.show_system_notification(crate::alert::test_notification()),
             "app.update_core" => {
                 if crate::update::disabled_by_env() {
-                    return self.fail(tr("window.updates_disabled_by_env", &[]));
+                    return self.fail("updates are disabled by HERDR_APP_NO_UPDATE");
                 }
                 if crate::update::core().ready.is_none() && crate::update::core().error.is_none() {
-                    return self.fail(tr("window.core_up_to_date", &[]));
+                    return self.fail("herdr-core is up to date");
                 }
                 crate::update::update_core();
             }
@@ -4340,16 +4356,14 @@ impl AppWindow {
                 let updating = name == "app.update";
                 if updating {
                     if crate::update::disabled_by_env() {
-                        return self.fail(tr("window.updates_disabled_by_env", &[]));
+                        return self.fail("updates are disabled by HERDR_APP_NO_UPDATE");
                     }
                     match crate::update::apply(crate::update::Apply::Explicit) {
                         Ok(true) => {}
-                        Ok(false) => return self.fail(tr("window.no_update_ready", &[])),
+                        Ok(false) => return self.fail("no update is ready yet"),
                         Err(error) => {
-                            let reason = tr("window.update_failed", &[("error", &error.to_string())]);
-                            return self.fail(if cfg!(windows) {
-                                tr("window.update_failed_windows", &[("reason", reason.as_str())])
-                            } else { reason });
+                            let reason = format!("Couldn't replace Herdr's files: {error}.");
+                            return self.fail(if cfg!(windows) { format!("Close Herdr's terminals (or restart Windows) and try again. {reason}") } else { reason });
                         }
                     }
                     self.drain_documents(window, cx);

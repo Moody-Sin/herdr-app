@@ -158,9 +158,9 @@ export default class Solitaire {
         return own(div().id(`sol-deck-${n}`).p(u(3)).border(u(2)).border_color(this.deck === n ? "#000080" : "#c0c0c0").child(card).on_click((_e, cx) => { this.deck = n; cx.notify(); }));
       })));
     }
-    body.child(h_flex().mt(u(12)).gap(u(8)).justify_end().child(button(u, "sol-ok", "OK", () => {
+    body.child(h_flex().mt(u(12)).gap(u(8)).justify_end().child(button(u, "sol-ok", tr("win98.ok", "OK"), () => {
       setShared("win98.sol.draw", this.draw); setShared("win98.sol.scoring", this.scoring); setShared("win98.sol.deck", this.deck); closeOverlay(p.overlay);
-    }, { w: 75, h: 23, default: true })).child(button(u, "sol-cancel", "Cancel", () => closeOverlay(p.overlay), { w: 75, h: 23 })));
+    }, { w: 75, h: 23, default: true })).child(button(u, "sol-cancel", tr("win98.cancel", "Cancel"), () => closeOverlay(p.overlay), { w: 75, h: 23 })));
     return root(u, win(u, { id: "sol-dialog", title: kind === "options" ? tr("win98.options_title", "Options") : tr("win98.select_card_back", "Select Card Back"), body, controls: [["close", () => closeOverlay(p.overlay)]], w: 336 }));
   }
   render(cx) {
@@ -174,9 +174,14 @@ export default class Solitaire {
     if (apps().sol !== "open") { this.stop(); this.drag = this.press = null; return div(); }
     if (this.running && !this.won && !this.clock) this.begin(cx);
     const menu = own(h_flex().h(u(19)).items_center().gap(u(2)));
-    for (const name of ["Game", "Help"]) {
-      const entries = name === "Game" ? [ ["&Deal", "deal"], null, ["&Undo", "undo"], ["&Deck...", "deck"], ["&Options...", "options"], null, ["E&xit", "exit"] ] : [["&Contents", "help"], ["&About Solitaire...", "about"]];
-      menu.child(bevel(u, this.menu === name && shared("win98.menu.owner") === "sol" ? "pressed" : "flat", label(`&${name}`), { pad: [1, 6] }).id(`sol-menu-${name}`).on_mouse_down("left", (e, cx) => {
+    for (const [name, key] of [["Game", "game"], ["Help", "help"]]) {
+      // Each entry names its key: `&Contents` and `&About Solitaire...` differ
+      // from the plain words only in their access key, and the locale holds
+      // the exact text.
+      const entries = name === "Game"
+        ? [[tr("win98.deal", "&Deal"), "deal"], null, [tr("win98.undo", "&Undo"), "undo"], [tr("win98.deck", "&Deck..."), "deck"], [tr("win98.options", "&Options..."), "options"], null, [tr("win98.exit", "E&xit"), "exit"]]
+        : [[tr("win98.menu_contents", "&Contents"), "help"], [tr("win98.about_solitaire_menu", "&About Solitaire..."), "about"]];
+      menu.child(bevel(u, this.menu === name && shared("win98.menu.owner") === "sol" ? "pressed" : "flat", label(tr(`win98.${key}`, `&${name}`)), { pad: [1, 6] }).id(`sol-menu-${name}`).on_mouse_down("left", (e, cx) => {
         cx.stop_propagation(); this.menu = name;
         openMenu(entries.map(it => it ? { label: it[0], act: req(it[1]), disabled: it[1] === "undo" && !this.undo } : { sep: true }), { x: e.bounds.x, y: e.bounds.y + e.bounds.height }, { owner: "sol" }); cx.notify();
       }));

@@ -331,8 +331,8 @@ export default class Dialog {
   }
 
   frame(u, title, body, o = {}) {
-    const controls = o.help === false ? [] : [["help", () => {}, "Help"]];
-    controls.push(["close", () => this.close(), "Close"]);
+    const controls = o.help === false ? [] : [["help", () => {}, tr("win98.help", "&Help")]];
+    controls.push(["close", () => this.close(), tr("win98.close", "&Close")]);
     return win(u, {
       id: "dlg",
       title,
@@ -350,7 +350,7 @@ export default class Dialog {
     const chips = this.machines.length
       ? v_flex()
           .gap(u(4))
-          .child(label("Computer:"))
+          .child(label(tr("win98.computer", "Computer:")))
           .child(
             h_flex()
               .gap(u(10))
@@ -371,12 +371,12 @@ export default class Dialog {
           .child(v_flex().flex_1().gap(u(8)).child(v_flex().children(lines(p.text))).child(this.input(u, this.text))),
       )
       .when(Boolean(chips), (el) => el.child(div().pl(u(44)).child(chips)))
-      .child(this.buttons(u, [this.btn(u, "ok", "OK", () => this.ok(), { default: true }), this.btn(u, "cancel", "Cancel", () => this.close())], "end"));
+      .child(this.buttons(u, [this.btn(u, "ok", tr("win98.ok", "OK"), () => this.ok(), { default: true }), this.btn(u, "cancel", tr("win98.cancel", "Cancel"), () => this.close())], "end"));
   }
 
   renderConfirm(u) {
     const p = this.p;
-    const bs = p.buttons ?? [{ label: "OK", default: true }];
+    const bs = p.buttons ?? [{ label: tr("win98.ok", "OK"), default: true }];
     return v_flex()
       .p(u(12))
       .gap(u(14))
@@ -430,15 +430,15 @@ export default class Dialog {
       )
       .child(
         this.buttons(u, [
-          this.btn(u, "ok", "OK", () => this.ok(), { default: true }),
-          this.btn(u, "cancel", "Cancel", () => this.close()),
-          this.btn(u, "browse", "&Browse...", null, { disabled: true }),
+          this.btn(u, "ok", tr("win98.ok", "OK"), () => this.ok(), { default: true }),
+          this.btn(u, "cancel", tr("win98.cancel", "Cancel"), () => this.close()),
+          this.btn(u, "browse", tr("win98.browse", "&Browse..."), null, { disabled: true }),
         ], "end"),
       );
   }
 
   renderShutdown(u) {
-    const opts = ["&Stand by", "Sh&ut down", "&Restart", "Restart in &DOS mode"];
+    const opts = [tr("win98.stand_by", "&Stand by"), tr("win98.shut_down", "Sh&ut Down"), tr("win98.restart", "&Restart"), tr("win98.restart_in_dos_mode", "Restart in &DOS mode")];
     return v_flex()
       .p(u(10))
       .gap(u(12))
@@ -456,9 +456,9 @@ export default class Dialog {
       )
       .child(
         this.buttons(u, [
-          this.btn(u, "ok", "OK", () => this.ok(), { default: true }),
-          this.btn(u, "cancel", "Cancel", () => this.close()),
-          this.btn(u, "help", "&Help", () => run("app.help", {})),
+          this.btn(u, "ok", tr("win98.ok", "OK"), () => this.ok(), { default: true }),
+          this.btn(u, "cancel", tr("win98.cancel", "Cancel"), () => this.close()),
+          this.btn(u, "help", tr("win98.help", "&Help"), () => run("app.help", {})),
         ]),
       );
   }
@@ -468,7 +468,7 @@ export default class Dialog {
       .p(u(12))
       .gap(u(14))
       .child(h_flex().gap(u(14)).items_center().child(icon(u, "logoff", 32)).child(tr("win98.logoff_question", "Are you sure you want to log off?")))
-      .child(this.buttons(u, [this.btn(u, "yes", "&Yes", () => this.ok(), { default: true }), this.btn(u, "no", "&No", () => this.close())]));
+      .child(this.buttons(u, [this.btn(u, "yes", tr("win98.yes", "&Yes"), () => this.ok(), { default: true }), this.btn(u, "no", tr("win98.no", "&No"), () => this.close())]));
   }
 
   renderAbout(u) {
@@ -504,7 +504,7 @@ export default class Dialog {
               .child(tr("win98.memory", "Physical memory available to agents:  64.0 MB RAM")),
           ),
       )
-      .child(this.buttons(u, [this.btn(u, "ok", "OK", () => this.close(), { default: true })], "end"));
+      .child(this.buttons(u, [this.btn(u, "ok", tr("win98.ok", "OK"), () => this.close(), { default: true })], "end"));
   }
 
   renderTaskman(u) {
@@ -546,12 +546,12 @@ export default class Dialog {
       )
       .child(
         this.buttons(u, [
-          this.btn(u, "end", "&End Task", () => this.endTask(), { default: true }),
-          this.btn(u, "sd", "Sh&ut Down", () => {
+          this.btn(u, "end", tr("win98.end_task", "&End Task"), () => this.endTask(), { default: true }),
+          this.btn(u, "sd", tr("win98.shut_down", "Sh&ut Down"), () => {
             this.close();
             openDialog("shutdown", {});
           }),
-          this.btn(u, "cancel", "Cancel", () => this.close()),
+          this.btn(u, "cancel", tr("win98.cancel", "Cancel"), () => this.close()),
         ]),
       );
   }
@@ -591,7 +591,7 @@ export default class Dialog {
         }),
       );
     const desktop = shared("win98.desktop") ?? "#008080";
-    const colors = [["(None)", "#008080"], ["Black", "#000000"], ["Navy", "#000080"], ["Plum", "#5c3566"], ["Forest", "#004000"], ["Clouds", "clouds"]];
+    const colors = [[tr("win98.none", "(None)"), "#008080"], [tr("win98.black", "Black"), "#000000"], [tr("win98.navy", "Navy"), "#000080"], [tr("win98.plum", "Plum"), "#5c3566"], [tr("win98.forest", "Forest"), "#004000"], [tr("win98.clouds", "Clouds"), "clouds"]];
     const scaleNow = scale();
     const page = [
       v_flex()
@@ -617,7 +617,7 @@ export default class Dialog {
                 ),
             ),
         )
-        .child(label("&Wallpaper:"))
+        .child(label(tr("win98.wallpaper", "&Wallpaper:")))
         .child(
           field(
             u,
@@ -639,16 +639,16 @@ export default class Dialog {
       v_flex()
         .gap(u(10))
         .p(u(6))
-        .child(this.check(u, "snd", "Play &sounds (startup, dialogs, games)", shared("win98.mute") !== true, () => setShared("win98.mute", shared("win98.mute") !== true)))
-        .child(this.check(u, "clippy", "Show the &Office Assistant", shared("win98.clippy") !== "off", () => setShared("win98.clippy", shared("win98.clippy") === "off" ? "on" : "off")))
+        .child(this.check(u, "snd", tr("win98.play_sounds_startup_dialogs_games", "Play &sounds (startup, dialogs, games)"), shared("win98.mute") !== true, () => setShared("win98.mute", shared("win98.mute") !== true)))
+        .child(this.check(u, "clippy", tr("win98.show_the_office_assistant", "Show the &Office Assistant"), shared("win98.clippy") !== "off", () => setShared("win98.clippy", shared("win98.clippy") === "off" ? "on" : "off")))
         .child(etch(u))
         .child(v_flex().text_color(C.gray).children(lines(tr("win98.sounds_note", "Sounds also follow Herdr's own setting\n(Control Panel > Alerts).")))),
       v_flex()
         .gap(u(10))
         .p(u(6))
-        .child(label("Font size:"))
-        .child(this.radio(u, "s1", "&Small Fonts (pixel perfect)", scaleNow === 1, () => setShared("win98.scale", 1)))
-        .child(this.radio(u, "s2", "&Large Fonts (every pixel doubled)", scaleNow === 2, () => setShared("win98.scale", 2)))
+        .child(label(tr("win98.font_size", "Font size:")))
+        .child(this.radio(u, "s1", tr("win98.small_fonts_pixel_perfect", "&Small Fonts (pixel perfect)"), scaleNow === 1, () => setShared("win98.scale", 1)))
+        .child(this.radio(u, "s2", tr("win98.large_fonts_every_pixel_doubled", "&Large Fonts (every pixel doubled)"), scaleNow === 2, () => setShared("win98.scale", 2)))
         .child(etch(u))
         .child(v_flex().text_color(C.gray).children(lines(tr("win98.zoom_note", "Herdr's zoom is {zoom}x; Herdr 98 draws whole\npixels at any zoom.", { zoom: settings()?.zoom ?? 1 })))),
     ][this.page];
@@ -660,9 +660,9 @@ export default class Dialog {
       .child(div().h(u(10)))
       .child(
         this.buttons(u, [
-          this.btn(u, "ok", "OK", () => this.close(), { default: true }),
-          this.btn(u, "cancel", "Cancel", () => this.close()),
-          this.btn(u, "apply", "&Apply", null, { disabled: true }),
+          this.btn(u, "ok", tr("win98.ok", "OK"), () => this.close(), { default: true }),
+          this.btn(u, "cancel", tr("win98.cancel", "Cancel"), () => this.close()),
+          this.btn(u, "apply", tr("win98.apply", "&Apply"), null, { disabled: true }),
         ], "end"),
       );
   }
@@ -722,7 +722,7 @@ export default class Dialog {
           .child(v_flex().gap(u(6)).items_center().child(clockFace(u, d)).child(field(u, div().w(u(90)).flex().justify_center().child(time)))),
       )
       .child(div().child(tr("win98.time_zone", "Time zone: {zone}", { zone: timeZone })))
-      .child(this.buttons(u, [this.btn(u, "ok", "OK", () => this.close(), { default: true }), this.btn(u, "cancel", "Cancel", () => this.close())], "end"));
+      .child(this.buttons(u, [this.btn(u, "ok", tr("win98.ok", "OK"), () => this.close(), { default: true }), this.btn(u, "cancel", tr("win98.cancel", "Cancel"), () => this.close())], "end"));
   }
 
   explorer(u, items, status) {
@@ -779,15 +779,15 @@ export default class Dialog {
       icon: s.machine ? "netdrive" : "drive",
       act: { run: ["space.select", { id: s.id }] },
     }));
-    items.push({ label: "Control Panel", icon: "control", act: { run: ["app.settings", {}] } });
-    items.push({ label: "Printers", icon: "printer", act: { dialog: { kind: "message", title: tr("win98.printers", "Printers"), icon: "error", text: `${tr("win98.no_printers", "There are no printers installed.")}\n${tr("win98.printing", "Printing a terminal is a choice, not a feature.")}` } } });
+    items.push({ label: tr("win98.control_panel", "Control Panel"), icon: "control", act: { run: ["app.settings", {}] } });
+    items.push({ label: tr("win98.printers", "Printers"), icon: "printer", act: { dialog: { kind: "message", title: tr("win98.printers", "Printers"), icon: "error", text: `${tr("win98.no_printers", "There are no printers installed.")}\n${tr("win98.printing", "Printing a terminal is a choice, not a feature.")}` } } });
     return this.explorer(u, items, tr("win98.objects", "{count} object(s)", { count: items.length }));
   }
 
   renderNetwork(u) {
     const items = [
-      { label: "Entire Network", icon: "network", act: null },
-      { label: "This computer", icon: "computer", act: { dialog: { kind: "prompt", title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", command: { name: "space.new", args: { machine: "" } } } } },
+      { label: tr("win98.entire_network", "Entire Network"), icon: "network", act: null },
+      { label: tr("win98.this_computer", "This computer"), icon: "computer", act: { dialog: { kind: "prompt", title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", command: { name: "space.new", args: { machine: "" } } } } },
       ...this.machines.map((m) => ({
         label: m.name,
         raw: true,
@@ -800,11 +800,11 @@ export default class Dialog {
 
   renderWelcome(u) {
     const items = [
-      { icon: "programs", title: tr("win98.begin_agent", "Begin an Agent"), text: tr("win98.agent_intro", "Herdr runs your coding agents in windows,\nlike it's 1998 and the future at once.\n\nStart one from Start > Programs > Agents,\nor open the Run box and type its name."), go: "&Run...", act: { dialog: { kind: "run", value: "claude" } } },
-      { icon: "help", title: tr("win98.discover", "Discover Herdr 98"), text: tr("win98.discover_text", "The taskbar is your tabs. The folders on\nthe desktop are your spaces. Each window\nis a pane: double-click its title bar to\nmaximize it, or use _ to minimize the tab.\n\nCtrl+Esc opens the Start menu."), go: "&Help", act: { run: ["app.help", {}] } },
-      { icon: "mines", title: tr("win98.play_mines", "Play Mines"), text: tr("win98.play_text", "Your agent is thinking.\nYou've earned a break.\n\nSolitaire is on the desktop too."), go: "&Play", act: { app: "mines" } },
-      { icon: "taskman", title: tr("win98.maintain", "Maintain Your Computer"), text: tr("win98.maintain_text", "See every program Herdr runs, and end\nthe ones you don't need anymore.\n\nCtrl+Shift+Esc opens it anytime."), go: "&Open", act: { dialog: { kind: "taskman" } } },
-      { icon: "logoff", title: tr("win98.leave", "Leave Herdr 98"), text: tr("win98.leave_text", "Miss the future? Log Off takes you\nback to Herdr's normal layout.\nYour terminals keep running."), go: "&Log Off", act: { dialog: { kind: "logoff" } } },
+      { icon: "programs", title: tr("win98.begin_agent", "Begin an Agent"), text: tr("win98.agent_intro", "Herdr runs your coding agents in windows,\nlike it's 1998 and the future at once.\n\nStart one from Start > Programs > Agents,\nor open the Run box and type its name."), go: tr("win98.run", "&Run..."), act: { dialog: { kind: "run", value: "claude" } } },
+      { icon: "help", title: tr("win98.discover", "Discover Herdr 98"), text: tr("win98.discover_text", "The taskbar is your tabs. The folders on\nthe desktop are your spaces. Each window\nis a pane: double-click its title bar to\nmaximize it, or use _ to minimize the tab.\n\nCtrl+Esc opens the Start menu."), go: tr("win98.help", "&Help"), act: { run: ["app.help", {}] } },
+      { icon: "mines", title: tr("win98.play_mines", "Play Mines"), text: tr("win98.play_text", "Your agent is thinking.\nYou've earned a break.\n\nSolitaire is on the desktop too."), go: tr("win98.play", "&Play"), act: { app: "mines" } },
+      { icon: "taskman", title: tr("win98.maintain", "Maintain Your Computer"), text: tr("win98.maintain_text", "See every program Herdr runs, and end\nthe ones you don't need anymore.\n\nCtrl+Shift+Esc opens it anytime."), go: tr("win98.open", "&Open"), act: { dialog: { kind: "taskman" } } },
+      { icon: "logoff", title: tr("win98.leave", "Leave Herdr 98"), text: tr("win98.leave_text", "Miss the future? Log Off takes you\nback to Herdr's normal layout.\nYour terminals keep running."), go: tr("win98.log_off", "&Log Off"), act: { dialog: { kind: "logoff" } } },
     ];
     const it = items[this.sel] ?? items[0];
     const show = shared("win98.welcome") !== "off";
@@ -882,8 +882,8 @@ export default class Dialog {
           .p(u(8))
           .justify_between()
           .items_center()
-          .child(this.check(u, "wl-show", "&Show this screen each time Herdr 98 starts", show, () => setShared("win98.welcome", show ? "off" : "on")))
-          .child(this.btn(u, "close", "&Close", () => this.close())),
+          .child(this.check(u, "wl-show", tr("win98.show_this_screen_each_time_herdr_98_starts", "&Show this screen each time Herdr 98 starts"), show, () => setShared("win98.welcome", show ? "off" : "on")))
+          .child(this.btn(u, "close", tr("win98.close", "&Close"), () => this.close())),
       );
   }
 
@@ -891,7 +891,7 @@ export default class Dialog {
     return v_flex()
       .child(this.explorer(u, [], tr("win98.objects", "{count} object(s)", { count: 0 })))
       .child(div().h(u(8)))
-      .child(this.buttons(u, [this.btn(u, "empty", "&Empty Recycle Bin", () => sfx("recycle"), { w: 120 })], "end"));
+      .child(this.buttons(u, [this.btn(u, "empty", tr("win98.empty_recycle_bin", "&Empty Recycle Bin"), () => sfx("recycle"), { w: 120 })], "end"));
   }
 
   render(_cx) {

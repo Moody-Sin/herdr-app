@@ -43,9 +43,9 @@ export default class PaneWindow {
       active,
       icon: p?.mod ? icon(u, "programs", 16) : programIcon(u, p?.program, 16),
       controls: [
-        ["min", () => run("tab.settle", { id: p?.tab }), "Minimize"],
-        [zoomed ? "restore" : "max", () => run("pane.zoom", { pane: id }), zoomed ? "Restore" : "Maximize"],
-        ["close", () => run("pane.close", { pane: id }), "Close"],
+        ["min", () => run("tab.settle", { id: p?.tab }), tr("win98.minimize", "Mi&nimize")],
+        [zoomed ? "restore" : "max", () => run("pane.zoom", { pane: id }), zoomed ? tr("win98.restore", "&Restore") : tr("win98.maximize", "Ma&ximize")],
+        ["close", () => run("pane.close", { pane: id }), tr("win98.close", "&Close")],
       ],
       onClick: () => run("pane.focus", { pane: id }),
       onDouble: () => run("pane.zoom", { pane: id }),

@@ -51,10 +51,21 @@ export function unit() {
 }
 
 // ---- text
+// The texts the locale has produced, so a label that was already
+// translated is not looked up a second time.
+const TRANSLATED = new Set();
+
+// How many texts are kept. The built-in keys are a few hundred; a text with
+// a placeholder in it is as many as there are values, so the set is capped.
+const TRANSLATED_MAX = 4096;
+
 // Built-in labels use the shared locale while keeping Win98's original copy as fallback.
 export function tr(key, fallback, args) {
   const text = typeof translate === "function" ? translate(key, args) : key;
-  return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
+  const out = String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
+  // The text a label already carries: `label()` must not look it up again.
+  if (TRANSLATED.size < TRANSLATED_MAX) TRANSLATED.add(out);
+  return out;
 }
 
 /** The locale key a built-in Win98 label's English text maps to. */
@@ -75,6 +86,23 @@ function keyOfOwn(text) {
 }
 
 /**
+ * The locale text of a label, or the text itself when there is none.
+ *
+ * A label that was already translated (a menu item's `label:` holds the
+ * locale's text) must not be looked up again: its text normalizes to
+ * another key, and that entry's text would replace it. The exact text wins.
+ */
+function translated(text) {
+  const own = String(text ?? "");
+  // Already the locale's text: it is the answer, not a key to look up.
+  if (TRANSLATED.has(own)) return own;
+  const key = keyOfOwn(own);
+  const found = tr(key, own);
+  // The key found another entry: the text was not that entry's own.
+  return found === own ? own : found;
+}
+
+/**
  * A label in the Win98 font. `&File` underlines the F (its access key).
  * A language that writes its access key the Chinese way, `文件(&F)`, gets the
  * F underlined and the parentheses kept.
@@ -83,7 +111,7 @@ function keyOfOwn(text) {
  */
 export function label(text, o = {}) {
   const raw = String(text ?? "");
-  const s = o.raw ? raw : tr(keyOfOwn(raw), raw);
+  const s = o.raw ? raw : translated(raw);
 
   const el = o.noAccess ? div().child(s) : accessKey(s);
   if (o.bold) el.font_weight(700);

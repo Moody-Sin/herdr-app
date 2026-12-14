@@ -315,6 +315,10 @@ mod tests {
     /// The scan looks at the places a message reaches the screen and at the
     /// English literals that reach them. A literal that gets there without a
     /// key stays in one language whichever the person picked.
+    ///
+    /// The protocol is the exception: an error an agent reads back as
+    /// `{"error": "..."}` stays English, so the agent reads the same text in
+    /// every language. The functions that carry it say so.
     #[test]
     fn the_rust_side_shows_no_english_of_its_own() {
         let english: serde_json::Value = serde_json::from_str(EN_US).unwrap();
@@ -367,6 +371,10 @@ mod tests {
                 if trimmed.contains("systemNotify(") || trimmed.contains("notify({") {
                     continue;
                 }
+                // The protocol: an error an agent reads back stays English.
+                if is_protocol(trimmed) {
+                    continue;
+                }
                 if !sinks.iter().any(|sink| trimmed.contains(sink)) {
                     continue;
                 }
@@ -416,6 +424,16 @@ mod tests {
         let short = format!("{}r", 't');
         let long = format!("{}ranslate", 't');
         line.contains(&format!("{short}(")) || line.contains(&format!("{long}("))
+    }
+
+    /// Whether the line carries a message an agent reads back.
+    ///
+    /// `self.fail(...)` becomes `{"error": "..."}` in the command's reply: the
+    /// agent parses that text, so it stays English whichever language the
+    /// person picked. The toast that shows it has its own translated title.
+    /// A `PROTOCOL_` constant is the same thing, said once.
+    fn is_protocol(line: &str) -> bool {
+        line.contains("self.fail(") || line.contains("PROTOCOL_")
     }
 
     /// The Rust files that draw the window.

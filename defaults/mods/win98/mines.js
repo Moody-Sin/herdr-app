@@ -126,17 +126,17 @@ export default class Mines {
     if (help) return [
       { label: tr("win98.menu_contents", "&Contents"), act: { run: ["app.help"] } },
       { sep: true },
-      { label: tr("win98.about_mines_menu", "&About Mines..."), act: { dialog: { kind: "message", title: tr("win98.about_mines", "About Mines"), text: tr("win98.about_mines_text", "Mines\nHerdr 98\n\nFind all the mines without uncovering one.\nRight-click to mark a mine. Double-click a number to clear its neighbors.") } } },
+      { label: "win98.about_mines_menu", act: { dialog: { kind: "message", title: tr("win98.about_mines", "About Mines"), text: tr("win98.about_mines_text", "Mines\nHerdr 98\n\nFind all the mines without uncovering one.\nRight-click to mark a mine. Double-click a number to clear its neighbors.") } } },
     ];
     const item = (name, cmd, extra = {}) => ({ label: name, ...extra, act: { shared: ["win98.mines.req", { cmd, t: Date.now() }] } });
-    return [item("&New", "new", { shortcut: "F2" }), { sep: true },
-      ...Object.keys(LEVELS).map((level) => item(`&${level[0].toUpperCase()}${level.slice(1)}`, level, { radio: level === this.options.level })),
-      { sep: true }, item("&Marks (?)", "marks", { checked: this.options.marks }), item("&Color", "color", { checked: this.options.color }), item("&Sound", "sound", { checked: this.options.sound }),
-      { sep: true }, item("&Best Times...", "best"), { sep: true }, item("E&xit", "exit")];
+    return [item(tr("win98.new", "&New"), "new", { shortcut: "F2" }), { sep: true },
+      ...Object.keys(LEVELS).map((level) => item(tr(`win98.${level}`, `&${level[0].toUpperCase()}${level.slice(1)}`), level, { radio: level === this.options.level })),
+      { sep: true }, item(tr("win98.marks", "&Marks (?)"), "marks", { checked: this.options.marks }), item(tr("win98.color", "&Color"), "color", { checked: this.options.color }), item(tr("win98.sound", "&Sound"), "sound", { checked: this.options.sound }),
+      { sep: true }, item(tr("win98.best_times", "&Best Times..."), "best"), { sep: true }, item(tr("win98.exit", "E&xit"), "exit")];
   }
 
   menuBar(u) {
-    return own(h_flex().flex_none().h(u(18)).items_center().children(["&Game", "&Help"].map((name, i) =>
+    return own(h_flex().flex_none().h(u(18)).items_center().children([tr("win98.game", "&Game"), tr("win98.help", "&Help")].map((name, i) =>
       bevel(u, shared("win98.menu.owner") === `mines-${i}` ? "well" : "flat", label(name), { pad: [0, 6] }).id(`mines-menu-${i}`).h(u(18)).justify_center()
         .on_mouse_down("left", (e, cx) => {
           cx.stop_propagation();
@@ -193,7 +193,7 @@ export default class Mines {
     const body = own(v_flex().flex_none().p(u(5)).gap(u(6)).child(panel).child(board))
       .on_mouse_down_out((_e, cx) => { if (this.held >= 0) { this.held = -1; cx.notify(); } });
     return root(u, win(u, { id: "mines", title: tr("win98.mines", "Mines"), icon: icon(u, "mines", 16), w: this.cols * 16 + 22,
-      controls: [["min", () => setApp("mines", "min"), "Minimize"], ["close", () => { setApp("mines", null); this.reset(); }, "Close"]],
+      controls: [["min", () => setApp("mines", "min"), tr("win98.minimize", "Mi&nimize")], ["close", () => { setApp("mines", null); this.reset(); }, tr("win98.close", "&Close")]],
       menu: this.menuBar(u), body,
     }));
   }

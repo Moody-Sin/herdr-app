@@ -1,4 +1,4 @@
-# 发现与决策 — 第三轮复核（独立复核，不采信前两轮结论）
+# 发现与决策 — 第五轮复核（独立复核，不采信前四轮结论）
 
 ## 需求
 
@@ -9,135 +9,89 @@
 
 ## 上游差异概况
 
-- 上游 `upstream/master` = `3b155aa`，本地 `master` = `ffb7bde`，本地领先 35 个提交。
-- `git rev-list --left-right --count upstream/master...master` = `0  35`：上游无新提交。
-- 差异规模：`git diff --stat upstream/master..master` = 106 文件，+5321 / −1131。
+- 上游 `upstream/master` = `3b155aa`，本地 `master` = `cb8168b`，本地领先 37 个提交。
+- `git rev-list --left-right --count upstream/master...master` = `0  37`：上游无新提交。
+- 差异规模：`git diff --stat upstream/master..master` = 105 文件，+5651 / −1137。
 
 ## 本轮基线测试
 
 | 测试 | 结果 |
 |------|------|
-| Bun 全量（18 文件） | 290 通过 / 0 失败 |
-| Rust `herdr-app --bins` | 686 通过 / 0 失败 / 2 忽略 |
-| Rust `herdr-app --test api_lock` | 2 通过 / 0 失败 |
+| Bun 全量（16 文件） | 282 通过 / 0 失败 |
+| Rust `herdr-app --bins` | 689 通过 / 0 失败 / 2 忽略 |
 
 ## 本轮发现的问题
 
 ### A. 破坏性 Bug
 
-#### A1. 启动时读语言会创建 settings.json，首次启动的缩放再也不生效
+#### A1. macOS 的「窗口」菜单整个消失
 
-`src/main.rs` 在计算 `fresh` **之前**调用 `settings::load_person()` 来发布界面语言，
-而 `load_person()` 在 settings.json 缺失时会**写入**默认设置。于是：
+`src/macos.rs` 用了 `Menu::new(tr("menu.macos_window"))`。macOS 平台按**字面量
+`"Window"`** 认这个菜单（`vendor/gpui-pre-macos/src/platform.rs:301`
+`if menu_config.name == "Window" { ... setWindowsMenu: }`）。中文下名字是「窗口」，
+`setWindowsMenu:` 不再被调用，macOS 原生的窗口菜单（最小化、缩放、窗口列表）就没了。
+上游特意保留字面量。
 
-1. 启动 → `load_person()` 创建了 settings.json
-2. `let fresh = !settings::path().exists();` → 永远 `false`
-3. `if fresh { let zoom = settings::first_zoom(width); ... }` → 永远不执行
+修法：菜单名保留 `"Window"`，删掉 `menu.macos_window` 键。
 
-按屏幕宽度与系统文字大小（GNOME 的大字、Windows 的「放大文字」）定的初始缩放，
-在本地这一版里完全失效。上一轮把语言从 `thread_local!` 挪到进程级时引入了这个顺序问题。
+#### A2. Agent 读到的协议内容随界面语言变
 
-修法：新增 `settings::peek_locale()`（只读不写），`main.rs` 用它发布语言。
+`src/window.rs` 里 8 处 `self.fail(tr(...))` 与 `require_document` 的 `Err(...)`。
+`self.fail` 的内容进 `{"error": "..."}` 返回给 Agent（`defaults/AGENTS.md:939`
+写明那是协议）。翻译协议内容等于改了 Agent 读到的语义。
 
-#### A2. 进程级语言状态让并行测试互相干扰
+修法：协议串回到英文（`PROTOCOL_` 常量说明它是协议），人的界面（toast 标题）
+照常翻译。漏翻扫描认得这类地方。
 
-`i18n::CURRENT` 是进程级的 `RwLock`（这是对的：后台线程也要用界面语言）。
-但每个改语言的测试都在改**同一个**值：
+### B. 翻译回归
 
-- `i18n::tests::the_language_is_the_same_on_every_thread` 设成 `zh-CN`
-- `i18n::tests::an_unsupported_language_follows_the_system` 断言 `en-US`
-- `mod_files::tests::a_write_that_fails_on_another_thread_speaks_the_chosen_language` 设成 `zh-CN`
+#### B1. 已翻译的文案被查了第二次
 
-实测：`cargo test --locked --bins i18n::` 连跑 15 轮，第 9 轮出现
-`an_unsupported_language_follows_the_system` 失败（`left: "zh-CN", right: "en-US"`）。
-全量 `--bins` 偶发 `the_rust_side_shows_no_english_of_its_own` 失败。
+Win98 的菜单项 `label:` 存的是 locale 的文本，`menu.js` 再调 `label(it.label)`，
+`kit.js` 按英文原文归一出一个**别的**键，那个键的文案就把原文换掉了：
 
-#### A3. `settings::set()` 会重发语言，冲掉别的测试选的语言
-
-`settings::set()` 每次安装设置都调 `crate::i18n::set_locale(Some(&s.locale))`。
-`src/terminal.rs` 的字体测试只改字体，但它顺带把全局语言重置成 `en-US`——
-如果另一个测试正在断言中文，就被它改掉了。
-
-修法：`cfg(test)` 下 `settings::set()` 不再发布语言（测试自己选）。
-
-### B. 漏翻译
-
-Rust 侧漏翻扫描的门槛是「首字母大写 + 至少两个词 + 不含 `/ \ _ { }`」。
-下面三条以 `{` 开头，被当成占位符跳过了：
-
-| 位置 | 英文 |
+| 原文 | 显示 |
 |------|------|
-| `src/window.rs` | `{id:?} visibility is set by a layout option in Settings → Look` |
-| `src/window.rs` | `{id:?} size is set by a layout option in Settings → Look` |
-| `src/window.rs` | `{name:?} isn't a layout Herdr ships` |
+| `&Contents` | `CONTENTS` |
+| `Sh&ut Down...` | `Sh&ut Down` |
+| `&About Mines...` | `About Mines` |
+| `&Agents...` | `Agents` |
 
-第四条不在上表里，是加严扫描后才发现的：
+修法：`kit.js` 的 `tr()` 记下自己产出过的文本，`label()` 见到就显示。
 
-| 位置 | 英文 |
-|------|------|
-| `src/window.rs` | `Only supported click/look fields can change on Herdr's own layouts: clone one for other changes` |
+#### B2. locale 里那条英文与源码里的字面量不一致
 
-### C. 文档门禁失败（CI 会红）
+`win98.beginner` / `win98.intermediate` / `win98.expert` 的英文没有 `&`，源码里的
+原文有（`&Beginner` 等）：中文界面里少了访问键。`win98.contents` 的英文是
+`CONTENTS`，源码里的原文是 `&Contents`（那条是标题，没有访问键，另用一个键）。
 
-`README.md` 里的 `cargo test -p herdr-app the_rust_side_shows_no_english_of_its_own`
-被 `scripts/docs.ts` 的示例检查器误认成调用应用二进制
-（它的正则 `[\w./-]+/herdr-app` 匹配 `-p herdr-app` 后面的一切），
-报 `unknown command or flag: the_rust_side_shows_no_english_of_its_own`。
+修法：locale 里的英文与源码里的字面量逐字相同。
 
-`git stash` 对照确认这是本地这一版引入的（上游 README 没有这句），
-`just docs-check` 在 Linux CI 上会失败。
+### C. 翻译缺失
 
-### D. 未采纳：命令协议错误保持英文
+- Win98 里一批按钮与菜单项仍是硬编码英文（约 50 处，见 CHANGELOG）。
+- `defaults/frame/settings/pages/privacy.js` 的 `toLocaleString()`：QuickJS 没有
+  Intl，永远按 en-US 输出。
 
-`self.fail(...)` 的错误串会同时出现在**两处**：
-
-- 人的界面：toast（标题已翻译：`window.command_failed`）
-- Agent 的协议：`{"error": "..."}`（`defaults/AGENTS.md` 第 938 行写明了这是协议）
-
-把协议错误也翻译会改变 Agent 读到的内容。设计文档明确「不修改命令名称、参数、
-设置 JSON 键的既有语义」，所以这些错误串保持英文，只翻译真正的人类标签。
-
-## 修法
-
-### A1：读语言只读不写
-
-`settings::peek_locale()` 只解析文件里的 `locale` 字段，读不到就当没有。
-`main.rs` 用它发布语言，`fresh` 的计算回到干净状态。
-
-### A2/A3：改全局状态的测试要串行
-
-`i18n::LanguageGuard` 持一把进程内的 `Mutex`，改语言的测试拿住它，
-读语言的测试也就被挡住。守卫在 drop 时把语言放回原值。
-
-断言英文文案的测试（macOS 菜单项、WSL 等待提示、启动失败、符号链接）
-都拿一个 `LanguageGuard::english()`。
-
-### B：扫描要另外匹配「占位符开头」的整句
-
-在 `src/i18n.rs` 的漏翻扫描里加一条正则：
-`\{[a-z_][a-z0-9_]*(?::[^}]*)?\} [^"]*[A-Z][^"]*`（≥4 词）。
-红绿验证：把修复回退成英文，扫描确实报错。
-
-### C：文档里的 cargo 命令用 `--package=`
-
-`cargo test --package=herdr-app <filter>` 里的 `herdr-app` 前面是 `=`，
-检查器的正则要求前面是 `/` 或路径字符，因此不会误判。
-
-## 验证结果
+## 本轮验证结果
 
 | 测试 | 结果 |
 |------|------|
-| Bun 全量（18 文件） | 290 通过 / 0 失败 / 3365 断言 |
-| Rust `herdr-app --bins` | 687 通过 / 0 失败 / 2 忽略（基线 686，+1） |
-| Rust `i18n::` 子集连跑 30 轮 | 0 失败（修复前 15 轮内必现） |
-| Rust `herdr-app --test api_lock` | 2 通过 / 0 失败 |
+| Bun 全量（17 文件） | 285 通过 / 0 失败 |
+| Rust `herdr-app --bins` | 690 通过 / 0 失败 / 2 忽略 |
+| Rust `api_lock` | 2 通过 |
 | `bun scripts/docs.ts check` | 通过 |
-| 端到端（隔离 `HERDR_APP_HOME`） | `--help` / `ls` 不再创建 settings.json |
+| `cargo build --locked` | 通过 |
+
+红绿验证：去掉 `TRANSLATED` 守卫 → 4 条标签变；翻译 `menu.macos_window` →
+窗口菜单测试变红；改一条 locale 英文 → 门禁变红。
 
 ## 翻译审查结论
 
-- 键集：en 1057 / zh 1056（差 `english.only`，故意）；占位符全一致。
-- 同英文不同译文 3 组（`Done` / `System` / `None`）逐条核对，语义均正确。
-- 术语一致性：Terminal/Space/Tab/Pane/Layout/Mod/Search/Close 等 20 组全部一致。
-- 独立扫描（不复用门禁）Rust 与 JS 的上屏点：除本轮修的 4 处外无漏翻；
+- 键集：en 1051 / zh 1050（差 `english.only`，故意）；占位符全一致。
+- 同英文不同译文逐条核对，语义均正确。
+- 独立扫描（不复用门禁）Rust 与 JS 的上屏点：除本轮修的几处外无漏翻；
   JS 侧剩下的都是产品名、颜色或协议串（`Herdr 98`、`#ffffff`、`user@host`）。
+- 新增两条门禁：`scripts/win98-label.test.ts` 跑 kit.js 真正的查找逻辑，
+  逐条断言每个标签显示的就是 locale 的文案；`scripts/win98-locales.test.ts`
+  多查「不会在翻译之后再查一次」与「英文原文与 locale 一致」。

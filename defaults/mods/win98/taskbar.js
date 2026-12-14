@@ -243,7 +243,7 @@ export default class Taskbar {
       { label: tr("win98.update", "Herdr Update"), icon: "update", act: { run: ["app.settings", { section: "updates" }] } },
       { sep: true },
       {
-        label: "&Programs",
+        label: tr("win98.programs", "&Programs"),
         icon: "programs",
         sub: [
           {
@@ -251,39 +251,39 @@ export default class Taskbar {
             icon: "programs",
             sub: [
               { label: tr("win98.games", "Games"), icon: "programs", sub: [
-                { label: "Mines", icon: "mines", act: { app: "mines" } },
-                { label: "Solitaire", icon: "sol", act: { app: "sol" } },
+                { label: tr("win98.mines", "Mines"), icon: "mines", act: { app: "mines" } },
+                { label: tr("win98.solitaire", "Solitaire"), icon: "sol", act: { app: "sol" } },
               ] },
               { label: tr("win98.office_assistant", "Office Assistant"), icon: "clippy", act: { shared: ["win98.clippy", "on"] } },
               { label: tr("win98.welcome", "Welcome to Herdr 98"), icon: "start", act: { dialog: { kind: "welcome" } } },
               { label: tr("win98.palette", "Command Palette"), icon: "find", act: { run: ["app.palette", {}] } },
             ],
           },
-          { label: tr("win98.agents", "Agents"), icon: "programs", sub: agentItems.length ? agentItems : [{ label: "(Empty)", disabled: true }] },
+          { label: tr("win98.agents", "Agents"), icon: "programs", sub: agentItems.length ? agentItems : [{ label: tr("win98.empty", "(Empty)"), disabled: true }] },
           { label: tr("win98.dos_prompt", "DOS Prompt"), icon: "dos", act: { run: ["tab.new", { name: "DOS Prompt" }] } },
           { label: tr("win98.new_space", "New Space..."), icon: "folder", act: { dialog: { kind: "prompt", title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
         ],
       },
-      { label: "&Spaces", icon: "documents", sub: spaceItems.length ? spaceItems : [{ label: "(Empty)", disabled: true }] },
+      { label: tr("win98.spaces", "&Spaces"), icon: "documents", sub: spaceItems.length ? spaceItems : [{ label: tr("win98.empty", "(Empty)"), disabled: true }] },
       {
         label: tr("win98.settings", "S&ettings"),
         icon: "settings",
         sub: [
           { label: "win98.control_panel_menu", icon: "control", act: { run: ["app.settings", {}] } },
-          { label: "&Display...", icon: "display", act: { dialog: { kind: "display" } } },
-          { label: "&Layouts", icon: "programs", sub: layoutItems },
-          { label: "&Taskbar & Start Menu...", icon: "taskbar", act: { dialog: { kind: "display" } } },
+          { label: tr("win98.display", "&Display..."), icon: "display", act: { dialog: { kind: "display" } } },
+          { label: tr("win98.layouts", "&Layouts"), icon: "programs", sub: layoutItems },
+          { label: tr("win98.taskbar_start_menu", "&Taskbar & Start Menu..."), icon: "taskbar", act: { dialog: { kind: "display" } } },
         ],
       },
       {
-        label: "&Find",
+        label: tr("win98.find", "&Find"),
         icon: "find",
         sub: [
-          { label: "&Commands...", icon: "find", act: { run: ["app.palette", {}] } },
+          { label: tr("win98.commands", "&Commands..."), icon: "find", act: { run: ["app.palette", {}] } },
           { label: "win98.agents_menu", icon: "find", act: { dialog: { kind: "taskman" } } },
         ],
       },
-      { label: "&Help", icon: "help", act: { run: ["app.help", {}] } },
+      { label: tr("win98.help", "&Help"), icon: "help", act: { run: ["app.help", {}] } },
       { label: tr("win98.run", "&Run..."), raw: true, icon: "run", act: { dialog: { kind: "run" } } },
       { sep: true },
       { label: tr("win98.log_off_user", "&Log Off {user}...", { user: userName() }), raw: true, icon: "logoff", act: { dialog: { kind: "logoff" } } },
@@ -493,7 +493,7 @@ export default class Taskbar {
     const start = button(
       u,
       "start",
-      h_flex().gap(u(3)).items_center().child(icon(u, "start", 16)).child(label("Start", { bold: true })),
+      h_flex().gap(u(3)).items_center().child(icon(u, "start", 16)).child(label(tr("win98.start", "Start"), { bold: true })),
       null,
       {
         toggled: startOpen,

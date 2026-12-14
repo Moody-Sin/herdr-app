@@ -4,6 +4,15 @@ import { telemetry } from "herdr";
 
 import { MONO, tr } from "../ui.js";
 
+// The mod engine has no Intl: `toLocaleString` ignores the language and
+// always answers in English. The date and the time are written here.
+const at = (secs) => {
+  const d = new Date(secs * 1000);
+  const clock = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${day} ${clock}`;
+};
+
 export const privacyPage = {
   // A report as it goes out, one line per line of JSON.
   report(t, id, title, about, report) {
@@ -33,7 +42,6 @@ export const privacyPage = {
   privacy(t) {
     const s = telemetry();
     const on = s ? s.setting : this.person.telemetry !== false;
-    const at = (secs) => new Date(secs * 1000).toLocaleString();
     const why = s?.off_because ? tr("settings.off_for_now", "Off for now: {reason} is set where Herdr started.", { reason: s.off_because }) : null;
     const rows = [
       this.row(

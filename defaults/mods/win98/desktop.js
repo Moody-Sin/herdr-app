@@ -90,11 +90,11 @@ export default class Desktop {
           badge: badgeOf(s),
           open: () => run("space.select", { id: s.id }),
           menu: () => [
-            { label: "&Open", bold: true, act: { run: ["space.select", { id: s.id }] } },
+            { label: tr("win98.open", "&Open"), bold: true, act: { run: ["space.select", { id: s.id }] } },
             { label: tr("win98.new_tab", "New &Tab..."), act: { dialog: { kind: "prompt", title: tr("win98.new_tab_title", "New Tab"), text: tr("win98.type_new_tab_in", "Type a name for the new tab in '{space}':", { space: s.name }), icon: "dos", command: { name: "tab.new", args: { space: s.id } } } } },
             { sep: true },
             { label: tr("win98.rename", "Re&name..."), act: { dialog: { kind: "prompt", title: tr("win98.rename_title", "Rename"), text: tr("win98.type_rename_space", "Type a new name for this space:"), icon: "folder", value: s.name, command: { name: "space.rename", args: { id: s.id } } } } },
-            { label: "&Delete", act: { dialog: { kind: "confirm", ...closeSpaceAsk(s) } } },
+            { label: tr("win98.delete", "&Delete"), act: { dialog: { kind: "confirm", ...closeSpaceAsk(s) } } },
             { sep: true },
             {
               label: tr("win98.properties", "P&roperties"),

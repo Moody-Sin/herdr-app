@@ -44,3 +44,7 @@
 - 门禁要查「字面量与 locale 条目是否一致」，不只查「键在不在」：键在、但 locale 里的英文与源码里的字面量不同，界面显示的就是 locale 那一份，原文的访问键与省略号都丢了。
 - macOS 的菜单栏是在语言切换前建的：`apply_look` 发布了新 locale，菜单栏不会自己重建。窗口要记住菜单栏用的语言，变了就重建。
 - 上游把 Bun 测试列表放在 `package.json` 的 `test:scripts`，CI 与 justfile 都调它。别在 justfile 里另内联一份、又在 CI 里补跑——三处列表迟早不同步。新增测试文件只改 `package.json` 一处。
+- macOS 按**字面量 "Window"** 认窗口菜单（`vendor/gpui-pre-macos/src/platform.rs` 的 `if menu_config.name == "Window" { ... setWindowsMenu: }`）。菜单名一旦翻译成「窗口」，`setWindowsMenu:` 就不再被调用，macOS 原生的窗口菜单（最小化、缩放、窗口列表）整个消失。菜单名不能翻译，要翻译得改平台层。
+- 协议内容不翻译。`self.fail(...)` 的内容进 `{"error": "..."}` 返回给 Agent，`defaults/AGENTS.md` 写明那是协议：翻译它等于改了 Agent 读到的语义，`herdr-app do` 的错误输出也会随界面语言变。人的界面（toast 的标题）照常翻译，协议串保持英文。漏翻扫描要认得出这类地方。
+- 一个已经翻译过的文案不能再查一次。Win98 的菜单项 `label:` 存的是 locale 的文本，`menu.js` 再调 `label(it.label)` 时，`kit.js` 会按英文原文归一出一个**别的**键，那个键的文案就把原文换掉了（`&Contents` 变成 `CONTENTS`，`Sh&ut Down...` 变成 `Sh&ut Down`）。`kit.js` 的 `tr()` 记下自己产出过的文本，`label()` 见到它就直接显示。
+- Win98 的标签查不到中文时不退回标识符，也不退回英文：退回「未知」。同理，locale 里那条英文必须与源码里的字面量逐字相同（访问键的 `&` 与省略号都算），否则界面显示的是 locale 那一份。
