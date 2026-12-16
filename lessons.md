@@ -48,3 +48,9 @@
 - 协议内容不翻译。`self.fail(...)` 的内容进 `{"error": "..."}` 返回给 Agent，`defaults/AGENTS.md` 写明那是协议：翻译它等于改了 Agent 读到的语义，`herdr-app do` 的错误输出也会随界面语言变。人的界面（toast 的标题）照常翻译，协议串保持英文。漏翻扫描要认得出这类地方。
 - 一个已经翻译过的文案不能再查一次。Win98 的菜单项 `label:` 存的是 locale 的文本，`menu.js` 再调 `label(it.label)` 时，`kit.js` 会按英文原文归一出一个**别的**键，那个键的文案就把原文换掉了（`&Contents` 变成 `CONTENTS`，`Sh&ut Down...` 变成 `Sh&ut Down`）。`kit.js` 的 `tr()` 记下自己产出过的文本，`label()` 见到它就直接显示。
 - Win98 的标签查不到中文时不退回标识符，也不退回英文：退回「未知」。同理，locale 里那条英文必须与源码里的字面量逐字相同（访问键的 `&` 与省略号都算），否则界面显示的是 locale 那一份。
+- 用户自己的名字要标 `raw: true`。Win98 的菜单项 `label:` 若放的是用户自己的文本（空间名、标签名、设备名、布局名、Agent 程序名），`label()` 会按英文原文归一出一个键：用户建的布局叫 “Mines” 就会被翻成「扫雷」。这类菜单项必须带 `raw: true`。
+- 门禁要认得 `raw: true`。`scripts/win98-locales.test.ts` 现在扫每个菜单项的 `label:`：不是内置键的名字必须带 `raw: true`。少了 `raw` 的门禁会把用户的名字翻掉。
+- 命令带参数时，参数要自己的键。`pane.go:left` 在按键绑定表里显示成「聚焦窗格 left」：参数是命令名的一部分，方向、侧栏、选择器都要一个键（`help.action.pane.go.left`）。门禁扫 `defaults/keys.json` 里带参数的绑定。
+- mod 的具名导入缺的是链接错误，不是运行时错误。`import { translate } from "herdr"` 在没有这个导出的旧版 Herdr 上让整个 mod **加载失败**（`Could not find export`），`typeof translate === "function"` 那样的守卫救不了：模块根本没跑起来。要兼容旧版就用命名空间导入（`import * as herdr from "herdr"`，再 `herdr.translate?.(key)`），它缺了就是 `undefined`。
+- 协议里的错误不只是 `self.fail(...)`。`{"error": "..."}` 有好几条路：命令处理器的 `require_document()` 把 `slot.error` 直接回给 Agent，而 `slot.error` 的来源有两处——`mirror_sync.rs` 的 `Outcome::Undecodable` 与 `window.rs` 里机器状态的 `reason`。它们原来都用了 `tr()`，切换界面语言后 Agent 读到的文本就变了。凡是进 `{"error": "..."}` 的文本都要走英文常量。
+- 翻译门禁要查两类命令：带参数的（`pane.go:left`）与命令名本身的（`app.quit`）。上一轮只加了带参数的那条，macOS 的 `keys.macos.json` 里 `app.quit` / `app.hide` / `app.hide_others` / `window.minimize` / `terminal.select_all` 就漏过去了，按键绑定表里显示成「app quit」。两个 keys 文件都要扫。

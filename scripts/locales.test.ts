@@ -132,3 +132,45 @@ test("every command the palette lists on its own has a translation", async () =>
   }
   expect(missing.sort()).toEqual([]);
 });
+
+test("every key binding with an argument has its own name", async () => {
+  // A binding that names an argument (`pane.go:left`) is shown as the action
+  // plus the argument. The argument is a word of its own, so it needs a key:
+  // without one the list shows "聚焦窗格 left".
+  const keys = JSON.parse(await readFile(new URL("defaults/keys.json", root), "utf8")) as Record<string, Record<string, string>>;
+  const missing: string[] = [];
+  for (const section of Object.values(keys)) {
+    for (const action of Object.values(section)) {
+      if (!action.includes(":")) continue;
+      const [name, arg] = action.split(":", 2);
+      // A number is a position, not a word.
+      if (/^\d+$/.test(arg)) continue;
+      // The text a person sends is theirs, not ours.
+      if (name === "send") continue;
+      const key = `help.action.${name}.${arg}`;
+      if (!(key in en)) missing.push(key);
+    }
+  }
+  expect(missing.sort()).toEqual([]);
+});
+
+test("every command a key binding names has a name of its own", async () => {
+  // The keybind list shows the command's own name. A command with no key
+  // falls back to its English name made of its parts: "app quit",
+  // "window minimize". Both the shipped key files are read: the macOS one
+  // binds commands the others do not.
+  const missing: string[] = [];
+  for (const file of ["defaults/keys.json", "defaults/keys.macos.json"]) {
+    const keys = JSON.parse(await readFile(new URL(file, root), "utf8")) as Record<string, Record<string, string>>;
+    for (const section of Object.values(keys)) {
+      for (const action of Object.values(section)) {
+        const name = action.split(":", 1)[0];
+        // The text a person sends is theirs, not ours.
+        if (name === "send") continue;
+        const key = `help.action.${name}`;
+        if (!(key in en)) missing.push(key);
+      }
+    }
+  }
+  expect([...new Set(missing)].sort()).toEqual([]);
+});

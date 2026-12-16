@@ -204,7 +204,10 @@ those files or the generated guide. The app rewrites them on start.
   command names, keys, file names or the person's own mod text. Mods read
   `settings().locale` and render built-in strings with `translate(key, args)`;
   it returns the key itself when there is no entry, so a mod keeps working
-  with an older Herdr. The built-in keys live in `locales/en-US.json` and
+  with an older Herdr. Reach it through the module object
+  (`import * as herdr from "herdr"`, then `herdr.translate?.(key, args)`): a
+  named import of a missing export stops the mod from loading at all.
+  The built-in keys live in `locales/en-US.json` and
   `locales/zh-CN.json` under the app's folder (`appHome()`), where a mod can
   read them with `readTextFile`.
 - `updates` in settings.json (`"auto"`, `"notify"` or `"off"`, default `"auto"`)

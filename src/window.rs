@@ -104,26 +104,24 @@ const PROTOCOL_PANE_BUSY: &str = "This terminal already has a pane change in pro
 /// A message an agent reads back when a terminal's pane is on another machine.
 const PROTOCOL_PANE_OWN_MACHINE: &str = "A terminal's pane must stay on its own machine.";
 
-/// A machine's state, in the person's language.
+/// A message an agent reads back when a layout cannot be read.
 ///
-/// The state is an identifier the core reports (`asleep`, `needs_login`),
-/// not text: showing it as it is leaves English in another language.
-fn machine_state(state: &str) -> String {
-    let key = match state {
-        "connected" => "welcome.connected",
-        "online" => "spaces.state_online",
-        "connecting" => "spaces.state_connecting",
-        "reconnecting" => "spaces.state_reconnecting",
-        "needs_update" => "spaces.state_needs_update",
-        "needs_login" => "common.needs_login_state",
-        "asleep" => "spaces.state_asleep",
-        "offline" => "spaces.state_offline",
-        "unreachable" => "spaces.state_unreachable",
-        "unavailable" => "spaces.state_unavailable",
-        _ => "spaces.state_unknown",
-    };
-    tr(key, &[])
-}
+/// The reason reaches the agent as `{"error": "..."}`, so it stays English
+/// whichever language the person picked. The toast that shows it has its own
+/// translated title.
+pub(crate) const PROTOCOL_CANNOT_READ_LAYOUT: &str = "Cannot read this machine's layout";
+
+/// A message an agent reads back when a layout document has no version.
+pub(crate) const PROTOCOL_LAYOUT_NO_VERSION: &str = "Layout document has no version";
+
+/// A message an agent reads back when a layout write returns no version.
+pub(crate) const PROTOCOL_LAYOUT_WRITE_NO_VERSION: &str = "Layout write returned no version";
+
+/// A message an agent reads back when a machine needs a core update.
+pub(crate) const PROTOCOL_MACHINE_NEEDS_UPDATE: &str = "needs a core update; run `hc machine update {name}`";
+
+/// A message an agent reads back when a machine needs a login.
+pub(crate) const PROTOCOL_MACHINE_NEEDS_LOGIN: &str = "needs a login; run `hc machine login {name}`";
 
 /// A layout's theme after picking `name`: it takes the half of its own
 /// lightness; the other half stays (a single theme of the other lightness
@@ -2553,9 +2551,13 @@ impl AppWindow {
                 let Some(name) = machine["name"].as_str() else { continue };
                 let state = machine["state"].as_str().unwrap_or("unavailable");
                 let reason = (state != "connected").then(|| machine["why"].as_str().map(str::to_owned).unwrap_or_else(|| match state {
-                    "needs_update" => tr("window.machine_needs_update", &[("name", name)]),
-                    "needs_login" => tr("window.machine_needs_login", &[("name", name)]),
-                    _ => tr("window.machine_state", &[("name", name), ("state", &machine_state(state))]),
+                    // The reason reaches an agent as `{"error": "..."}`, so it
+                    // stays English whichever language the person picked. The
+                    // interface shows the state itself, translated, in the
+                    // sidebar and the welcome page.
+                    "needs_update" => PROTOCOL_MACHINE_NEEDS_UPDATE.replace("{name}", name),
+                    "needs_login" => PROTOCOL_MACHINE_NEEDS_LOGIN.replace("{name}", name),
+                    _ => format!("{name} is {state}"),
                 }));
                 let slot = self.documents.entry(name.to_owned()).or_default();
                 slot.connection(state == "connected", machine["since_ms"].as_u64(), reason);
@@ -7208,16 +7210,19 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// A machine's state is an identifier the core reports, not text: shown
-    /// as it is, it stays English in another language.
+    /// The reason a machine is unreachable reaches an agent as
+    /// `{"error": "..."}`: it stays English whichever language the person
+    /// picked.
     #[test]
-    fn a_machine_state_is_shown_in_the_chosen_language() {
-        let _guard = crate::i18n::LanguageGuard::set("zh-CN");
-        assert_eq!(super::machine_state("asleep"), "休眠");
-        assert_eq!(super::machine_state("needs_login"), "需要登录");
-        assert_eq!(super::machine_state("offline"), "离线");
-        // A state nobody knows yet still reads as text, not as an identifier.
-        assert_eq!(super::machine_state("brand_new"), "未知");
+    fn a_machine_reason_stays_english_for_the_agent() {
+        assert_eq!(
+            super::PROTOCOL_MACHINE_NEEDS_UPDATE.replace("{name}", "laptop"),
+            "needs a core update; run `hc machine update laptop`"
+        );
+        assert_eq!(
+            super::PROTOCOL_MACHINE_NEEDS_LOGIN.replace("{name}", "laptop"),
+            "needs a login; run `hc machine login laptop`"
+        );
     }
 
     #[test]

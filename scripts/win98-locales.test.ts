@@ -41,6 +41,68 @@ const notALabel = /^(?:ready|playing|won|lost|Game|Help|win98\.[a-z0-9_]+)$/;
 // The label a pattern found, if it found one.
 const found = (match: RegExpMatchArray) => match[1];
 
+// Every menu item's `label:` and the object it belongs to.
+//
+// The object's own text — a space, a tab, a machine, a layout, an agent's
+// name — is the person's text, not a built-in label. `label()` would look it
+// up by its English words and show the entry of another key, so such an item
+// says `raw: true` and keeps its text as it is.
+const menuItems = (() => {
+  const items: { where: string; label: string; raw: boolean }[] = [];
+  for (const file of files) {
+    for (const match of file.source.matchAll(/\blabel:\s*/g)) {
+      const at = match.index + match[0].length;
+      // A comment is not a menu item: it only mentions one.
+      const before = file.source.slice(0, at).split("\n").pop() ?? "";
+      if (before.trim().startsWith("//") || before.trim().startsWith("*")) continue;
+      // The `{` that opens the object.
+      let depth = 0;
+      let open = -1;
+      for (let i = at - 1; i >= 0; i--) {
+        const c = file.source[i];
+        if (c === "}" || c === ")" || c === "]") depth++;
+        else if (c === "{" || c === "(" || c === "[") {
+          if (depth === 0) { open = i; break; }
+          depth--;
+        }
+      }
+      if (open < 0) continue;
+      // Its matching `}`.
+      let d = 0;
+      let close = -1;
+      for (let i = open; i < file.source.length; i++) {
+        const c = file.source[i];
+        if (c === "{" || c === "(" || c === "[") d++;
+        else if (c === "}" || c === ")" || c === "]") { d--; if (d === 0) { close = i; break; } }
+      }
+      if (close < 0) continue;
+      // The label's own expression.
+      let label = "";
+      let dd = 0;
+      for (let i = at; i < file.source.length; i++) {
+        const c = file.source[i];
+        if (c === "(" || c === "[" || c === "{") dd++;
+        else if (c === ")" || c === "]" || c === "}") { if (dd === 0) break; dd--; }
+        else if (c === "," && dd === 0) break;
+        label += c;
+      }
+      const line = file.source.slice(0, at).split("\n").length;
+      items.push({
+        where: `${file.name}:${line}`,
+        label: label.trim(),
+        raw: /\braw\s*:/.test(file.source.slice(open, close + 1)),
+      });
+    }
+  }
+  return items;
+})();
+
+// The label is a built-in one when it names its own key, or when it is the
+// locale's text for a key (`tr("win98.…")`).
+const isBuiltIn = (label: string) =>
+  /^tr\(\s*`?"win98\./.test(label) ||
+  /^`?"win98\.[a-z0-9_]+`?"$/.test(label);
+
 test("Win98 的静态标签都有简体中文翻译", () => {
   const labels = labelPatterns.flatMap((pattern) => literals(pattern));
   const missing = [...new Set(labels
@@ -130,4 +192,17 @@ test("Win98 的标签的英文原文与 locale 一致", () => {
     if (en[name] !== unescape(fallback)) drift.push(`${name}: ${JSON.stringify(unescape(fallback))} ≠ ${JSON.stringify(en[name])}`);
   }
   expect(drift).toEqual([]);
+});
+
+test("Win98 菜单项里用户自己的名字不会被翻译", () => {
+  // A space, a tab, a machine, a layout and an agent's name are the
+  // person's own text. `label()` looks a label up by its English words, so
+  // a layout called "Mines" would show the Mines game's entry instead.
+  // Such an item says `raw: true`, and `label()` shows it as it is.
+  const own = menuItems
+    // The label is not a built-in one: it may hold the person's own text.
+    .filter((item) => !isBuiltIn(item.label))
+    .filter((item) => !item.raw)
+    .map((item) => `${item.where}: ${JSON.stringify(item.label)}`);
+  expect(own).toEqual([]);
 });

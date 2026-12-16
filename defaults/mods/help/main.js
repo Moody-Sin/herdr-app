@@ -67,11 +67,16 @@ function formatShortcut(keys, mac) {
   }).join(", ");
 }
 
+// A command with an argument has a key of its own (`pane.go:left`), so the
+// whole name is translated at once: "聚焦左侧窗格", not "聚焦窗格 left".
 function label(action) {
   if (action.startsWith("send:")) return tr("help.action.send", "type {text}", { text: JSON.stringify(action.slice(5)) });
   const [name, arg] = action.split(":");
+  if (!arg) return tr(`help.action.${name}`, name.replace(/[._]/g, " "));
+  const whole = tr(`help.action.${name}.${arg}`, "");
+  if (whole) return whole;
   const words = tr(`help.action.${name}`, name.replace(/[._]/g, " "));
-  return arg ? `${words} ${arg}` : words;
+  return `${words} ${arg}`;
 }
 
 export default class Help extends View {

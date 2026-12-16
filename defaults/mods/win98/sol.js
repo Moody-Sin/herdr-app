@@ -183,7 +183,7 @@ export default class Solitaire {
         : [[tr("win98.menu_contents", "&Contents"), "help"], [tr("win98.about_solitaire_menu", "&About Solitaire..."), "about"]];
       menu.child(bevel(u, this.menu === name && shared("win98.menu.owner") === "sol" ? "pressed" : "flat", label(tr(`win98.${key}`, `&${name}`)), { pad: [1, 6] }).id(`sol-menu-${name}`).on_mouse_down("left", (e, cx) => {
         cx.stop_propagation(); this.menu = name;
-        openMenu(entries.map(it => it ? { label: it[0], act: req(it[1]), disabled: it[1] === "undo" && !this.undo } : { sep: true }), { x: e.bounds.x, y: e.bounds.y + e.bounds.height }, { owner: "sol" }); cx.notify();
+        openMenu(entries.map(it => it ? { label: it[0], raw: true, act: req(it[1]), disabled: it[1] === "undo" && !this.undo } : { sep: true }), { x: e.bounds.x, y: e.bounds.y + e.bounds.height }, { owner: "sol" }); cx.notify();
       }));
     }
     const table = div().id("sol-table").relative().w(u(W)).h(u(H)).flex_none().bg("#008000").overflow_hidden()

@@ -225,6 +225,8 @@ export default class Taskbar {
     const s = this.space();
     const agentItems = AGENTS.filter((a) => this.installed.includes(a[0])).map(([cmd, name, ico]) => ({
       label: name,
+      // The agent's own name, not a built-in label: it must not be translated.
+      raw: true,
       img: ico,
       act: { run: ["tab.new", { name, argv: [cmd] }] },
     }));
@@ -236,6 +238,9 @@ export default class Taskbar {
     }));
     const layoutItems = layouts().map((name) => ({
       label: name === "win98" ? "Herdr 98" : name,
+      // A layout's name is the person's own text: a layout called "Mines" is
+      // not the Mines game.
+      raw: name !== "win98",
       radio: name === "win98",
       act: { run: ["layout.switch", { name }] },
     }));
@@ -354,7 +359,7 @@ export default class Taskbar {
             { label: tr("win98.minimize", "Mi&nimize"), act: { run: ["tab.settle", { id: t.id }] }, disabled: t.settled },
             { label: tr("win98.maximize", "Ma&ximize"), act: { run: ["pane.zoom", {}] }, disabled: !t.active },
             { sep: true },
-            { label: "Re&name...", act: { dialog: { kind: "prompt", title: tr("win98.rename_title", "Rename"), text: tr("win98.type_rename_tab", "Type a new name for this tab:"), icon: "rename", value: t.name, command: { name: "tab.rename", args: { id: t.id } } } } },
+            { label: tr("win98.rename", "Re&name..."), act: { dialog: { kind: "prompt", title: tr("win98.rename_title", "Rename"), text: tr("win98.type_rename_tab", "Type a new name for this tab:"), icon: "rename", value: t.name, command: { name: "tab.rename", args: { id: t.id } } } } },
             { sep: true },
             { label: tr("win98.close", "&Close"), bold: true, shortcut: "Alt+F4", act: { run: ["tab.close", { id: t.id }] } },
           ]),

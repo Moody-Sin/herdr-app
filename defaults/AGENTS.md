@@ -81,7 +81,7 @@ first frame or during GPU recovery it reports an error instead of a PNG.
 |---|---|---|
 | `layouts/<name>.json` | the window and its whole look: blocks, theme, fonts, backgrounds, pane frames; one file per layout (`main`, `terminals`, `win98`, any you add) | live |
 | `keys.json` | what every key does | live |
-| `settings.json` | the person: zoom, sounds, fonts, layout options, worktree directory | live |
+| `settings.json` | the person: zoom, sounds, fonts, interface language, layout options, worktree directory | live |
 | `mods/<name>/` | panels: small JavaScript programs | live (hot reload) |
 | `AGENTS.local.md` | the person's notes on their setup, for agents | never written by Herdr |
 | `programs.json` | how programs show (name, icon, tile), on top of the built-in table | live |
@@ -953,7 +953,10 @@ What's about the user, never a look:
   terminal output, agent titles and your own mods' text stay as they are.
   Mods read it with `settings().locale` and translate with `translate(key, args)`.
   `translate` returns the key itself when it has no entry, so a mod keeps
-  working with an older Herdr. The keys ship in `locales/en-US.json` and
+  working with an older Herdr. Reach it through the module object, not a named
+  import: `import * as herdr from "herdr"` then `herdr.translate?.(key, args)`,
+  because a named import of a missing export stops the mod from loading at all.
+  The keys ship in `locales/en-US.json` and
   `locales/zh-CN.json` under the app's folder (`appHome()`), where a mod can
   read them with `readTextFile`; a mod that wants its own translations keeps
   them in its own files.
@@ -1524,6 +1527,11 @@ All of it is in `herdr.d.ts`. In short:
 - This copy: `props()`, `shared(key)` / `setShared(key, value)` (every mod
   sees it; setting re-renders the copies that read that key), `nextCommand()` (key commands for this
   mod: `cx.spawn(async (cx) => { for (;;) { const c = await nextCommand(); …; cx.notify(); } })`).
+- `translate(key, args)` returns a built-in interface string in the person's
+  language (see `locale` under `settings.json`); it returns the key itself when
+  it has no entry, so a mod keeps working with an older Herdr. Reach it as
+  `herdr.translate?.(key, args)` after `import * as herdr from "herdr"`: a
+  named import of a missing export stops the mod from loading at all.
 
 Mods are trusted code: commands and network access (including `fetch`) are unrestricted.
 Other built-ins: `localStorage` (shared by mod and props), `console.log`, `fetch`,

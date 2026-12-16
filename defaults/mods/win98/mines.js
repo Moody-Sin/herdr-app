@@ -128,7 +128,9 @@ export default class Mines {
       { sep: true },
       { label: "win98.about_mines_menu", act: { dialog: { kind: "message", title: tr("win98.about_mines", "About Mines"), text: tr("win98.about_mines_text", "Mines\nHerdr 98\n\nFind all the mines without uncovering one.\nRight-click to mark a mine. Double-click a number to clear its neighbors.") } } },
     ];
-    const item = (name, cmd, extra = {}) => ({ label: name, ...extra, act: { shared: ["win98.mines.req", { cmd, t: Date.now() }] } });
+    // The name is already the locale's text; `raw: true` keeps `label()` from
+    // looking it up a second time.
+    const item = (name, cmd, extra = {}) => ({ label: name, raw: true, ...extra, act: { shared: ["win98.mines.req", { cmd, t: Date.now() }] } });
     return [item(tr("win98.new", "&New"), "new", { shortcut: "F2" }), { sep: true },
       ...Object.keys(LEVELS).map((level) => item(tr(`win98.${level}`, `&${level[0].toUpperCase()}${level.slice(1)}`), level, { radio: level === this.options.level })),
       { sep: true }, item(tr("win98.marks", "&Marks (?)"), "marks", { checked: this.options.marks }), item(tr("win98.color", "&Color"), "color", { checked: this.options.color }), item(tr("win98.sound", "&Sound"), "sound", { checked: this.options.sound }),
