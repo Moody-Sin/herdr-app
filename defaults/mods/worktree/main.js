@@ -10,6 +10,8 @@ const tr = (key, fallback, args) => {
   return String(text === key ? (fallback ?? "") : text).replace(/\{(\w+)\}/g, (whole, name) => String(args?.[name] ?? whole));
 };
 
+const gitFailed = (command) => tr("worktree.git_failed", "{command} failed.", { command });
+
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s, all = panes()) {
   if (!s) return null;
@@ -43,7 +45,10 @@ const slug = (branch) => {
 };
 const ago = (s) => {
   const d = Date.now() / 1000 - s;
-  return d < 3600 ? `${Math.max(1, Math.round(d / 60))}m` : d < 86400 ? `${Math.round(d / 3600)}h` : d < 86400 * 60 ? `${Math.round(d / 86400)}d` : `${Math.round(d / 86400 / 30)}mo`;
+  return d < 3600 ? tr("time.minutes", "{count}m", { count: Math.max(1, Math.round(d / 60)) })
+    : d < 86400 ? tr("time.hours", "{count}h", { count: Math.round(d / 3600) })
+      : d < 86400 * 60 ? tr("time.days", "{count}d", { count: Math.round(d / 86400) })
+        : tr("time.months", "{count}mo", { count: Math.round(d / 86400 / 30) });
 };
 
 // Every checkout of a repo (`git worktree list`), the main one first, then
@@ -53,7 +58,7 @@ async function checkouts(repo, on) {
     git(repo.main, ["worktree", "list", "--porcelain"], on),
     git(repo.main, ["for-each-ref", "--format=%(refname:short)%09%(committerdate:unix)", "refs/heads"], on),
   ]);
-  if (!list.ok) throw new Error(list.err || "git worktree list failed.");
+  if (!list.ok) throw new Error(list.err || gitFailed("git worktree list"));
   const when = new Map(refs.out.split("\n").map((l) => l.split("\t")).map(([b, at]) => [b, Number(at) || 0]));
   const out = [];
   for (const block of list.out.split(/\n\n+/)) {
@@ -106,7 +111,7 @@ async function modules(gitDir, config, on, out = [], parent = "") {
 // fetches that by hash, so it is often on no remote branch here).
 async function submodules(top, on) {
   const gitDir = await git(top, ["rev-parse", "--absolute-git-dir"], on);
-  if (!gitDir.ok) throw new Error(gitDir.err || "git rev-parse failed.");
+  if (!gitDir.ok) throw new Error(gitDir.err || gitFailed("git rev-parse"));
   const mods = await modules(gitDir.out, ["--file", `${top}/.gitmodules`], on);
   const unpushed = [];
   for (const m of mods) {
@@ -126,9 +131,9 @@ async function repoOf(folder, on) {
   ]);
   if (!top.ok) {
     if (/^fatal: not a git repository\b/i.test(top.err)) return null;
-    throw new Error(top.err || "git rev-parse --show-toplevel failed.");
+    throw new Error(top.err || gitFailed("git rev-parse --show-toplevel"));
   }
-  if (!common.ok) throw new Error(common.err || "git rev-parse --git-common-dir failed.");
+  if (!common.ok) throw new Error(common.err || gitFailed("git rev-parse --git-common-dir"));
   const main = common.out.endsWith("/.git") ? common.out.slice(0, -5) : common.out;
   // A bare repo hidden beside its worktrees (<project>/.bare) is named after its project.
   const parts = main.split("/"), name = parts.at(-1) === ".bare" ? parts.at(-2) : parts.at(-1);
@@ -221,7 +226,7 @@ export default class Worktree extends View {
     const exists = (await git(this.repo.main, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], this.on)).ok;
     const add = exists ? ["worktree", "add", path, branch] : ["worktree", "add", "-b", branch, path, "HEAD"];
     const r = await git(this.repo.top, add, this.on, 600_000);
-    if (!r.ok) return r.err || "git worktree add failed.";
+    if (!r.ok) return r.err || gitFailed("git worktree add");
     const p = props();
     // Leave spaces unnamed so they follow the checkout folder and nest under the repo.
     run("space.new", { folder: path, machine: this.on ?? "", tab: p.tab, argv: p.argv });
@@ -244,7 +249,7 @@ export default class Worktree extends View {
   async remove(cx) {
     const s = this.space();
     const status = await git(this.repo.top, ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain"], this.on);
-    if (!status.ok) return status.err || "git status failed.";
+    if (!status.ok) return status.err || gitFailed("git status");
     // git refuses a worktree with submodules unless forced, because their
     // history goes with it. The popup already showed what's at risk; only
     // risk that appeared since it opened gets one more warning.
@@ -254,7 +259,7 @@ export default class Worktree extends View {
     this.unpushed = [...new Set([...this.unpushed, ...unpushed])];
     if (changed) return tr("worktree.changed", "It changed since this opened. Enter again removes it anyway.");
     const list = await git(this.repo.main, ["-c", "core.quotePath=false", "worktree", "list", "--porcelain"], this.on);
-    if (!list.ok) return list.err || "git worktree list failed.";
+    if (!list.ok) return list.err || gitFailed("git worktree list");
     const checkout = list.out.split(/\n\n+/).map((record) => record.split("\n"))
       .find(([path]) => path === `worktree ${this.repo.top}`);
     const lock = checkout?.find((field) => field === "locked" || field.startsWith("locked "));
@@ -273,7 +278,7 @@ export default class Worktree extends View {
     }
     const force = this.dirty || mods.length > 0;
     const r = await git(this.repo.main, ["worktree", "remove", ...(force ? ["--force"] : []), this.repo.top], this.on, 600_000);
-    if (!r.ok) return r.err || "git worktree remove failed.";
+    if (!r.ok) return r.err || gitFailed("git worktree remove");
     return "";
   }
 
@@ -314,7 +319,7 @@ export default class Worktree extends View {
           h_flex()
             .gap(8)
             .items_center()
-            .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(c.branch ?? "detached"))
+            .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(c.branch ?? tr("worktree.detached", "detached")))
             .when(c.main, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(tr("common.main_checkout", "main checkout"))))
             .when(Boolean(there), (el) => el.child(div().flex_none().text_size(11).text_color(t.accent).child(tr("common.open", "open"))))
             .when(!there && c.at > 0, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(ago(c.at)))),

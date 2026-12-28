@@ -6,6 +6,17 @@
 - **简体中文界面。** 设置 › 外观 里选语言，写进 settings.json 的 `locale`（`en-US` 或 `zh-CN`）。内置界面、引导页、命令面板、设置、欢迎页、反馈、更新说明、侧栏与 Herdr 98 布局都跟着切换；没设置或值无效时默认跟随系统语言。
 
 ### Fixed
+- 合并上游最新基线后，新界面也完整接入中文：项目 mod 的授权卡片、错误与保留提示，命令面板的项目分组及「打开/关闭」入口，标签页选择器的默认终端与 Agent 标签，以及终端尺寸不一致提示都不再残留英文。
+- Windows 上并行运行测试时，工作树（worktree）脚本测试不再因默认 5 秒超时误报失败；它现在与其他需要调用 Git 的脚本测试一样使用 30 秒上限。
+- 设备需要登录或更新内核的原因文本恢复上游原文，设备登录通知重新显示专用标题与「复制」命令按钮，Agent 读到的协议内容也保持兼容。
+- Herdr 98 中用户自己的空间、设备、布局与 Agent 名称含 `&` 时按原样显示，不再吞掉 `&` 并把后一个字符错误加下划线；开始菜单里有编号的空间仍保留数字访问键。
+- Herdr 98 菜单的「控制面板」「Agent」「关于扫雷」改为使用实际译文，菜单访问键与菜单宽度恢复正常。
+- 空间、窗格与标签页的重命名弹窗标题和提示现在跟随界面语言。
+- 终端重连、退出/结束原因浮层、窗格与标签页的默认终端标题、分离 HEAD 提示及相对时间单位都不再残留英文。
+- Herdr 98 任务管理器与任务栏中的 Agent 状态、DOS 提示符标签现在跟随界面语言；扫雷最佳成绩不再带出访问键符号。
+- 命令面板可以用中文分组名搜索，同时不会误翻第三方 mod 自带的分组名；Herd 到期提示的英文单复数恢复正常。
+- 在设置中切换语言后，字体搜索框占位符与 SSH 自动连接的失败兜底提示会立即使用新语言。
+- 补全并润色了欢迎页、状态计数、外观模式、邀请码、Win98 提示与工作树提示等中文译文中的语病和生硬直译。
 - macOS 的「窗口」菜单不再因为界面语言改成中文而整个消失：macOS 按英文名 “Window” 认这个菜单，现在它保留英文名。
 - 命令的错误提示（`{"error": "..."}`）不再跟随界面语言翻译：Agent 读到的协议内容保持英文，不会因为切换语言而变。
 - Herdr 98 的菜单项不再丢访问键与省略号：「目录(&C)」「关于纸牌(&A)…」「关机(&U)…」「初级(&B)」等，原文的 `&` 与 `...` 都还在。
@@ -49,43 +60,43 @@
 ## [0.1.21] - 2026-12-08
 
 ### New
-- **Overflowing tabs show hidden-tab counts instead of a scrollbar.** Click the count on either side to jump straight to hidden tabs.
-- Choose how Herdr updates in Settings › Updates (Automatic, Notify only, or Off), or turn off self-updates with HERDR_APP_NO_UPDATE=1. On macOS, Finder/Dock and Homebrew cask installs can set "updates": "off" in settings.json. (#207)
+- **标签页过多时显示隐藏标签页的计数，不再显示滚动条。** 点击任意一侧的计数即可跳转到隐藏的标签页。
+- 可在 设置 › 更新 中选择 Herdr 的更新方式（自动、仅通知或关闭），也可以用 HERDR_APP_NO_UPDATE=1 关闭自更新。在 macOS 上，Finder/Dock 与 Homebrew cask 安装可在 settings.json 中设置 "updates": "off"。（#207）
 
 ### Fixed
-- **Scrolling and typing no longer freeze on macOS** when terminals or mods draw rapidly. (#1755, thanks @hugompham)
+- **macOS 上快速绘制的终端或 mod 不再导致滚动与输入卡死。**（#1755，感谢 @hugompham）
 <!-- only macos -->
-- **Mouse wheel and trackpad scrolling stay smooth** in busy full-screen programs.
+- **在繁忙的全屏程序里，鼠标滚轮与触控板滚动保持流畅。**
 
 ## [0.1.20] - 2026-12-03
 
 ### Fixed
-- **Tab bars and key bars at the edge of full-screen programs no longer look twice as tall.** OpenCode, htop, Vim and man showed their colors stretched into the space around the terminal.
-- On Windows with WSL, opening a worktree is faster, shows the real error when something goes wrong, and no longer runs commands in the wrong folder when a space's folder is gone.
+- **全屏程序边缘的标签栏与按键栏不再看起来有双倍高度。** OpenCode、htop、Vim 和 man 不再把配色拉伸到终端周围的空白区域。
+- 在 Windows 上使用 WSL 时，打开工作树更快，出错时会显示真实错误，并且空间文件夹消失后不会再在错误目录中运行命令。
 
 ## [0.1.19] - 2026-12-03
 <!-- spotlight -->
 
 ### New
-- **A new look for the Herdr layout.** Tab, header and program are one surface, and its color follows the program you run. Pane headers show the folder and branch, and full-screen apps go edge to edge. The status row is gone; agent counts sit in the Agents heading.
+- **Herdr 布局焕新。** 标签页、标题栏与程序区域融为一体，颜色跟随你运行的程序。窗格标题显示文件夹与分支，全屏应用延伸到边缘。状态行已移除，Agent 数量显示在 Agents 标题旁。
 ![Switching from btop to Vim in the new layout](https://media.herdr.dev/0.1.19/layout.webp)
-- **Spaces keep their color dots, or show letters.** Switch in Settings › Look › Space marks.
+- **空间可以保留彩色圆点，也可以显示首字母。** 可在 设置 › 外观 › 空间标记 中切换。
 ![Spaces with color dots, and the same spaces with letters](https://media.herdr.dev/0.1.19/space-marks.webp)
-- **Run your terminals in WSL.** Pick a distro under Settings › Machines and restart. Your terminals, agents and files live on Linux, and Herdr stays a Windows app. (#872, thanks @hayatosc)
+- **在 WSL 中运行终端。** 在 设置 › 设备 中选择发行版并重启。终端、Agent 与文件都位于 Linux 中，而 Herdr 仍是 Windows 应用。（#872，感谢 @hayatosc）
 <!-- only windows -->
 ![Picking Ubuntu under Settings, then a shell running in WSL](https://media.herdr.dev/0.1.19/wsl.webp)
-- Hebrew and Arabic read in the right order in terminals when you set terminal_rtl to true in settings.json. (#1199, thanks @barnuri)
-- Settings › Look also sets pane gaps, what the sidebar button does (fold to a rail or hide), and whether an agent's helpers start folded.
-- **For layout and mod authors.** Layouts can declare their own options in Settings › Look, round corners and pane frames, and embed a bare Files or Changes. Mods can read terminal rows, select exact ranges, send keys and see when an agent's state changed.
+- 在 settings.json 中把 terminal_rtl 设为 true 后，终端里的希伯来语和阿拉伯语会按正确顺序显示。（#1199，感谢 @barnuri）
+- 设置 › 外观 还可以设置窗格间距、侧栏按钮的行为（折叠为窄栏或隐藏），以及是否默认折叠 Agent 的帮手。
+- **面向布局与 mod 作者。** 布局可以在 设置 › 外观 中声明自己的选项、设置圆角与窗格边框，并嵌入无边框的文件或变更面板。mod 可以读取终端行、选择精确范围、发送按键，并感知 Agent 状态的变化。
 
 ### Fixed
-- **Agent tabs follow the program that's running,** and go back to the shell's name when it exits. (#1447, thanks @yurii-merker)
-- Two Herdr windows on the same machine arrange new terminals the same way.
-- If your settings file can't be saved, Setup still uses the herdr-core you picked and leaves the file as it was.
-- Full-screen programs fill the pane's edges, and short highlights stay out of the padding.
-- Kitty images honor their placement offsets and stacking.
-- Terminal search results stay on one line, narrow windows keep the tab and window controls visible, and clicking a button dismisses its tooltip.
-- Dim text is easier to read in light themes, and shortcut labels look the same everywhere.
+- **Agent 标签页会跟随正在运行的程序，** 程序退出后恢复为 shell 名称。（#1447，感谢 @yurii-merker）
+- 同一台设备上的两个 Herdr 窗口会以相同方式排列新终端。
+- 如果设置文件无法保存，安装界面仍会使用你选择的 herdr-core，并保持设置文件原样。
+- 全屏程序填满窗格边缘，短高亮不再溢出到内边距。
+- Kitty 图片会遵循其位置偏移与堆叠顺序。
+- 终端搜索结果保持单行显示，窄窗口仍能看到标签页与窗口控制按钮，点击按钮会关闭其悬浮提示。
+- 浅色主题下的次要文字更易读，各处快捷键标签的外观一致。
 
 ## [0.1.18] - 2026-11-24
 

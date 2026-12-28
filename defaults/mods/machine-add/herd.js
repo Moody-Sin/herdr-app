@@ -58,13 +58,21 @@ function qrGeometry(svgSource) {
 
 function remaining(expires) {
   const seconds = Math.max(0, Math.ceil(expires - Date.now() / 1000));
-  return seconds ? Math.floor(seconds / 60) + "m " + seconds % 60 + "s" : tr("herd.expired", "Expired");
+  return seconds ? tr("time.minutes_seconds", "{minutes}m {seconds}s", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 }) : tr("herd.expired", "Expired");
 }
 
 const cancelInvite = id => core(["invite", "--cancel", id]);
 const cancelLogin = () => core(["network", "login", "cancel"]);
-const fallbackMessage = tr("herd.ssh_fallback", "Couldn't connect over SSH automatically — run this command on that machine instead.");
+const fallbackMessage = () => tr("herd.ssh_fallback", "Couldn't connect over SSH automatically — run this command on that machine instead.");
 const quote = name => /^[\w.~\-]+$/.test(name) ? name : "'" + name.replace(/'/g, "'\\''") + "'";
+const NO_END = "none";
+const expiryLabel = (expiry) => {
+  if (expiry === NO_END) return tr("herd.no_end", "No end");
+  if (expiry === "2h") return tr("time.hours", "{count}h", { count: 2 });
+  if (expiry === "24h") return tr("time.hours", "{count}h", { count: 24 });
+  if (expiry === "7d") return tr("time.days", "{count}d", { count: 7 });
+  return expiry;
+};
 
 export class HerdAdd {
   constructor(owner, options, cx) {
@@ -76,7 +84,7 @@ export class HerdAdd {
     this.code.on("submit", (_e, cx) => this.join(cx));
     this.code.on("change", (_e, cx) => cx.notify());
     this.scope = new Set();
-    this.expiry = tr("herd.no_end", "No end");
+    this.expiry = NO_END;
     cx.spawn(async cx => {
       const status = await core(["network", "status"]).catch(error => ({ error }));
       const server = !status.error && !status.joined && !status.own_name
@@ -236,7 +244,7 @@ export class HerdAdd {
           args.push("--no-admin", "--outbound", this.scope.size
             ? this.scope.size === this.machines().length ? "everyone" : [...this.scope].join(",")
             : "off");
-          if (this.expiry !== tr("herd.no_end", "No end")) args.push("--ttl", this.expiry);
+          if (this.expiry !== NO_END) args.push("--ttl", this.expiry);
         }
         if (this.closed) return;
         this.creating = core(args);
@@ -341,7 +349,7 @@ export class HerdAdd {
         .child(h_flex().gap(8).justify_end()
           .child(button(t, "herd-again", tr("herd.invite_another", "Invite another"), (_e, cx) => {
             this.limited = false;
-            this.expiry = tr("herd.no_end", "No end");
+            this.expiry = NO_END;
             this.scope = new Set(this.machines().map(m => m.key));
             this.invite(cx);
           }))
@@ -352,7 +360,7 @@ export class HerdAdd {
       : button(t, "herd-retry", tr("herd.create_invite", "Create invite"), (_e, cx) => this.invite(cx), { primary: true });
     const command = "hc join " + ticket.token + (this.sshFallback ? " --name " + quote(this.sshFallback) : "");
     return v_flex().gap(12)
-      .when(this.sshFallback, el => el.child(text(t, this.sshError ? this.sshError + " — " + tr("herd.run_on_that_machine", "run this command on that machine instead.") : fallbackMessage)))
+      .when(this.sshFallback, el => el.child(text(t, this.sshError ? this.sshError + " — " + tr("herd.run_on_that_machine", "run this command on that machine instead.") : fallbackMessage())))
       .child(card(t).child(h_flex().gap(14).items_center().flex_wrap()
         .when(Boolean(ticket.qr), row => row.child(div().size(ticket.qr.side).flex_none().bg("#ffffff")
           .child(globalThis.window.paint_path(ticket.qr.path, "#000000").size_full())))
@@ -381,7 +389,7 @@ export class HerdAdd {
               cx.notify();
             }, { selected: this.scope.has(m.key) }))))
           .child(text(t, tr("herd.access_ends_after", "Access ends after")))
-          .child(h_flex().gap(5).flex_wrap().children(["2h", "24h", "7d", tr("herd.no_end", "No end")].map(expiry => button(t, "herd-expiry-" + expiry, expiry, (_e, cx) => {
+          .child(h_flex().gap(5).flex_wrap().children(["2h", "24h", "7d", NO_END].map(expiry => button(t, "herd-expiry-" + expiry, expiryLabel(expiry), (_e, cx) => {
             this.expiry = expiry; cx.notify();
           }, { selected: this.expiry === expiry }))))
           .child(h_flex().justify_end().child(button(t, "herd-update", tr("herd.update_code", "Update code"), (_e, cx) => this.invite(cx, true), { disabled: this.busy })))));

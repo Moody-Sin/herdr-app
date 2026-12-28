@@ -144,13 +144,13 @@ export default class Solitaire {
   }
   dialogView(u, cx) {
     const kind = this.dialog, p = props();
-    const choice = (text, selected, fn) => own(div().id(`sol-opt-${text}`).py(u(5)).child(`${selected ? "◉" : "○"}  ${text}`).on_click(fn));
+    const choice = (id, text, selected, fn) => own(div().id(`sol-opt-${id}`).py(u(5)).child(`${selected ? "◉" : "○"}  ${text}`).on_click(fn));
     let body = v_flex().p(u(15)).gap(u(4));
     if (kind === "options") {
       body.child(div().font_weight(700).child(tr("win98.draw", "Draw")));
-      for (const n of [1, 3]) body.child(choice(n === 1 ? tr("win98.draw_one", "Draw One") : tr("win98.draw_three", "Draw Three"), this.draw === n, (_e, cx) => { this.draw = n; cx.notify(); }));
+      for (const n of [1, 3]) body.child(choice(`draw-${n}`, n === 1 ? tr("win98.draw_one", "Draw One") : tr("win98.draw_three", "Draw Three"), this.draw === n, (_e, cx) => { this.draw = n; cx.notify(); }));
       body.child(div().mt(u(8)).font_weight(700).child(tr("win98.scoring", "Scoring")));
-      for (const v of [true, false]) body.child(choice(v ? tr("win98.standard", "Standard") : tr("win98.no_scoring", "None"), this.scoring === v, (_e, cx) => { this.scoring = v; cx.notify(); }));
+      for (const v of [true, false]) body.child(choice(v ? "standard" : "no-scoring", v ? tr("win98.standard", "Standard") : tr("win98.no_scoring", "None"), this.scoring === v, (_e, cx) => { this.scoring = v; cx.notify(); }));
     } else {
       body.child(div().child(tr("win98.select_card", "Select a card back:")));
       body.child(h_flex().gap(u(14)).children([0, 1].map(n => {

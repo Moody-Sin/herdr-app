@@ -27,7 +27,10 @@ test("placeholder names match between languages", () => {
 });
 
 test("every key the app asks for exists", () => {
-  const asked = [...sources.matchAll(/\b(?:translate|tr)\(\s*"([^"]+)"/g)].map((m) => m[1]);
+  const asked = [
+    ...[...sources.matchAll(/\b(?:translate|tr)\(\s*"([^"]+)"/g)].map((m) => m[1]),
+    ...[...sources.matchAll(/\blabel\(\s*"((?:group|palette)\.[^"]+)"/g)].map((m) => m[1]),
+  ];
   expect([...new Set(asked)].filter((key) => !(key in en))).toEqual([]);
 });
 
@@ -80,7 +83,7 @@ test("the fallback text in the code is the English text", () => {
   const drift: string[] = [];
   for (const file of files) {
     if (!file.name.endsWith(".js")) continue;
-    for (const match of file.content.matchAll(/\btr\(\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"/g)) {
+    for (const match of file.content.matchAll(/\b(?:tr|label)\(\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"/g)) {
       const key = match[1];
       const fallback = match[2].replace(/\\n/g, "\n").replace(/\\u([0-9a-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).replace(/\\(.)/g, "$1");
       if (en[key] !== undefined && en[key] !== fallback) drift.push(`${key}: ${JSON.stringify(en[key])} ≠ ${JSON.stringify(fallback)}`);

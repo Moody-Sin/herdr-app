@@ -1,8 +1,10 @@
-import { test, expect } from "bun:test";
+import { test, expect, setDefaultTimeout } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+setDefaultTimeout(process.platform === "win32" ? 30_000 : 5_000);
 
 const source = (await readFile(new URL("../defaults/mods/worktree/main.js", import.meta.url), "utf8"))
   .replace(/^import .*;\r?\n/gm, "").replace("export default class Worktree", "class Worktree");

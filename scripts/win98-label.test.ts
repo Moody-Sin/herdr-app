@@ -45,9 +45,11 @@ const makeKit = (locale: Record<string, string>) => {
     if (raw === undefined) return key;
     return raw.replace(/\{(\w+)\}/g, (_w, name) => (args && args[name] !== undefined ? String(args[name]) : _w));
   };
-  const kit = new Function("translate", stub + code + "\nreturn { label, tr };")(translate) as {
-    label: (text: string, options?: { raw?: boolean }) => { parts: string[] };
+  const kit = new Function("translate", stub + code + "\nreturn { label, tr, menuAccessMatches, statusLabel };")(translate) as {
+    label: (text: string, options?: { raw?: boolean; noAccess?: boolean }) => { parts: string[] };
     tr: (key: string, fallback: string, args?: Record<string, string>) => string;
+    menuAccessMatches: (item: { label?: string; noAccess?: boolean; access?: string }, key: string) => boolean;
+    statusLabel: (status: string | null) => string;
   };
   return kit;
 };
@@ -140,4 +142,26 @@ test("Win98 的标签显示的就是 locale 的文案", () => {
     }
   }
   expect(problems).toEqual([]);
+});
+
+test("Win98 的原始标签保留用户名称里的 &", () => {
+  const kit = makeKit(en);
+  expect(kit.label("R&D", { raw: true, noAccess: true }).parts.join("")).toBe("R&D");
+  expect(kit.label("&File", { raw: true, noAccess: true }).parts.join("")).toBe("&File");
+});
+
+test("Win98 的菜单访问键来自译文，原始名称只使用显式编号", () => {
+  const kit = makeKit(zh);
+  const english = makeKit(en);
+  expect(kit.menuAccessMatches({ label: kit.tr("win98.control_panel_menu", "&Control Panel") }, "c")).toBe(true);
+  expect(kit.menuAccessMatches({ label: kit.tr("win98.agents_menu", "&Agents...") }, "a")).toBe(true);
+  expect(english.menuAccessMatches({ label: english.tr("win98.taskbar_start_menu", "&Taskbar & Start Menu...") }, "t")).toBe(true);
+  expect(kit.menuAccessMatches({ label: "R&D", noAccess: true }, "d")).toBe(false);
+  expect(kit.menuAccessMatches({ label: "R&D", noAccess: true, access: "3" }, "3")).toBe(true);
+});
+
+test("Win98 的 Agent 状态跟随界面语言", () => {
+  const chinese = makeKit(zh);
+  expect(["working", "blocked", "done", "idle"].map((status) => chinese.statusLabel(status))).toEqual(["工作中", "需要你", "已完成", "空闲"]);
+  expect(chinese.statusLabel(null)).toBe("");
 });

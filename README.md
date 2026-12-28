@@ -60,11 +60,17 @@ Agent 侧栏把各空间的 Agent 汇总成一个列表，也包括由其他 Age
 
 设置 → 外观还可以调整终端行高、字符宽度和滚动速度；默认都是 100%。布局可以用 `terminal_line_height`（0.8–2）、`terminal_cell_width`（0.8–2）和 `terminal_scroll_speed`（0.1–5）覆盖它们。内置布局有 Herdr、Terminals 和 Herdr 98。
 
+跳转到标签页的选择器可以按空间、标签页、程序、窗格、终端与子 Agent 的名称或标题搜索，多个关键词可以任意顺序匹配。
+
 **布局**决定窗口如何排布；**mod** 是绘制面板、菜单与对话框的小型 JavaScript 程序。修改内置布局或 mod 的结构或代码前，先复制一份：你的副本归你所有，Herdr 启动时会更新内置版本。
+
+本地 Git 项目还可以在主检出的 `.herdr/mods/<name>/main.js` 提供项目 mod；Herdr 会先询问是否把它复制到应用目录并运行，源文件变化后会再次确认。项目 mod 只在该项目的空间里出现，离开项目时浮动视图会隐藏，返回后恢复。
 
 保存个人布局、mod 或按键文件后窗口会重新加载。编辑出错时保留上一个可用版本并报告错误。
 
 Ctrl+Shift+P 显示所有命令及其按键（macOS 为 Cmd+Shift+P）。可以在 `keys.json` 中修改任意按键；格式见 [mod 指南的按键一节](defaults/AGENTS.md#keys-keysjson)，包括带类型的命名命令参数所用的 JSON 对象写法。
+
+绑定到 `terminal.copy` 与 `terminal.paste` 的终端快捷键，在输入框和可选择的 mod 文本中也会优先复制、粘贴；`global`、`layout` 或 `mod` 的自定义绑定可以覆盖它。
 
 macOS 上 Cmd+A 选中终端的整屏与回滚内容，可直接 Cmd+C。在 vim 等备用屏应用中只选中当前屏幕。Linux 和 Windows 保留 Ctrl+A 给 shell；需要时可在 `keys.json` 中绑定 `terminal.select_all`。
 

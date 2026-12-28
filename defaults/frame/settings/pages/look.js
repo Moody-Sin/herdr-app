@@ -154,11 +154,11 @@ export const lookPage = {
     const active = layoutOptions();
     const change = (key, edit, cx) => this.change((p) => {
       const layouts = p.layouts;
-      const previous = layouts && Object.hasOwn(layouts, name) ? layouts[name] : undefined;
-      const ensureMap = (object, path) => {
-        if (object !== undefined && (!object || typeof object !== "object" || Array.isArray(object)))
-          throw new Error(`${path} must be an object`);
-      };
+        const previous = layouts && Object.hasOwn(layouts, name) ? layouts[name] : undefined;
+        const ensureMap = (object, path) => {
+          if (object !== undefined && (!object || typeof object !== "object" || Array.isArray(object)))
+            throw new Error(tr("settings.value_must_be_object", "{path} must be an object", { path }));
+        };
       ensureMap(layouts, "layouts");
       ensureMap(previous, `layouts.${name}`);
       const saved = previous && Object.hasOwn(previous, key) ? previous[key] : undefined;
@@ -461,7 +461,23 @@ export const lookPage = {
             .cursor_pointer()
             .when(current === value, (el) => el.bg(t.control).text_color(t.foreground).border_1().border_color(t.border))
             .when(current !== value, (el) => el.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
-            .on_click((_e, cx) => this.change((p) => { p.locale = value; }, cx))
+            .on_click((_e, cx) => {
+              this.change((p) => { p.locale = value; }, cx);
+              // The font search field stays mounted while Settings is open, so
+              // replace its state once its placeholder changes language.
+              cx.spawn(async (cx) => {
+                let placeholder = tr("settings.search_fonts", "Type to search fonts");
+                try {
+                  const raw = await readTextFile(`${appHome()}/locales/${value}.json`);
+                  const found = JSON.parse(raw ?? "{}")["settings.search_fonts"];
+                  if (typeof found === "string" && found) placeholder = found;
+                } catch {}
+                this.fontInput = InputState.new({ placeholder });
+                this.fontInput.on("change", (_e, cx) => { this.filter = this.fontInput.value(); cx.notify(); });
+                this.filter = "";
+                cx.notify();
+              });
+            })
             .child(label),
         ),
       );

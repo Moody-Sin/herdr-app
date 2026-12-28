@@ -81,6 +81,101 @@ fn mod_text_selection_stays_in_its_shell_root(cx: &mut TestAppContext) {
     }
 }
 
+#[gpui::test]
+fn mod_clipboard_shortcuts_follow_focus_and_reload(cx: &mut TestAppContext) {
+    use gpui::*;
+    use gpui_base::{TextView, TextViewState, input::{Input, InputState}};
+    use herdr_shell::ShellRoot;
+
+    struct Content {
+        input: Entity<InputState>,
+        text: Entity<TextViewState>,
+        plain: FocusHandle,
+    }
+    impl Render for Content {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().flex().flex_col().size_full()
+                .child(Input::new(&self.input))
+                .child(TextView::new(&self.text).scrollable(false).selectable(true))
+                .child(div().track_focus(&self.plain).child("plain"))
+        }
+    }
+    struct Root(Entity<ShellRoot>);
+    impl Render for Root {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().key_context("Herdr layout=main").size_full()
+                .on_action(|action: &herdr_shell::action::ShellAction, _, app| {
+                    assert_eq!(action.id(), "app.help");
+                    app.write_to_clipboard(ClipboardItem::new_string("override".into()));
+                })
+                .child(div().key_context("Mod mod=test").size_full().child(self.0.clone()))
+        }
+    }
+    let install = |keys: &str, app: &mut App| crate::keys::install(crate::keys::parse(keys, app).unwrap(), app);
+    cx.update(herdr_shell::init);
+    cx.update(|app| install(crate::keys::DEFAULTS, app));
+    let text = cx.new(|cx| TextViewState::markdown("selected", cx));
+    let plain = cx.update(|app| app.focus_handle());
+    let mut field = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let input = cx.new(|cx| InputState::new(window, cx));
+        field = Some(input.clone());
+        let content = cx.new(|_| Content { input, text: text.clone(), plain: plain.clone() });
+        Root(cx.new(|cx| ShellRoot::new(content.into(), window, cx)))
+    });
+    cx.run_until_parked();
+    let input = field.unwrap();
+    let (copy, paste, select) = if cfg!(target_os = "macos") { ("cmd-c", "cmd-v", "cmd-a") } else { ("ctrl-c", "ctrl-v", "ctrl-a") };
+    let check_copy = |key: &str, expected: &str, cx: &mut VisualTestContext| {
+        cx.update(|_, app| app.write_to_clipboard(ClipboardItem::new_string("unchanged".into())));
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+        let actual = cx.update(|_, app| app.read_from_clipboard().unwrap().text().unwrap());
+        assert_eq!(actual, expected, "{key}");
+    };
+    let shipped = if cfg!(target_os = "macos") {
+        vec![(copy, paste)]
+    } else {
+        vec![(copy, paste), ("ctrl-shift-c", "ctrl-shift-v"), ("ctrl-insert", "shift-insert")]
+    };
+    let custom = r#"{
+        "terminal":{"alt-c":"terminal.copy","alt-v":"terminal.paste","f8":"terminal.copy","f9":"terminal.copy"},
+        "global":{"f6":"terminal.copy","f7":{"command":"terminal.paste"}},
+        "layout:main":{"f2":"terminal.copy","f3":"terminal.paste"},
+        "mod:test":{"f4":{"command":"terminal.copy"},"f5":"terminal.paste","f8":"terminal","f9":"app.help"}
+    }"#;
+    for (reload, aliases) in [(None, shipped), (Some(custom), vec![("alt-c", "alt-v"), ("f2", "f3"), ("f4", "f5"), ("f6", "f7")])] {
+        if let Some(keys) = reload {
+            cx.update(|_, app| install(keys, app));
+        }
+        for (c, v) in aliases {
+            cx.update(|window, app| input.update(app, |input, cx| {
+                input.set_value("field", window, cx);
+                input.focus(window, cx);
+                input.select_all(window, cx);
+            }));
+            cx.run_until_parked();
+            check_copy(c, "field", cx);
+            cx.update(|_, app| app.write_to_clipboard(ClipboardItem::new_string("pasted".into())));
+            cx.simulate_keystrokes(v);
+            cx.run_until_parked();
+            input.read_with(cx, |input, _| assert_eq!(input.value().as_str(), "pasted", "{v}"));
+            check_copy(c, "unchanged", cx);
+
+            cx.update(|window, app| text.read(app).focus_handle().clone().focus(window, app));
+            cx.run_until_parked();
+            cx.simulate_keystrokes(select);
+            check_copy(c, "selected", cx);
+            cx.update(|window, app| plain.focus(window, app));
+            cx.run_until_parked();
+            check_copy(c, "selected", cx);
+            check_copy(copy, "selected", cx);
+        }
+    }
+    check_copy("f8", "unchanged", cx);
+    check_copy("f9", "override", cx);
+}
+
 struct Staged(PathBuf);
 impl Staged {
     fn new() -> Self {
@@ -1530,7 +1625,7 @@ fn the_look_settings_render_in_simplified_chinese(cx: &mut TestAppContext) {
     let tree = window
         .update(cx, |_, window, cx| session.describe(window, cx).unwrap())
         .expect("the look section must render in Chinese");
-    for label in ["配色", "深色", "浅色", "跟随系统", "尺寸与字体", "界面语言", "窗格间距", "侧栏按钮", "空间标记", "帮手"] {
+    for label in ["外观模式", "颜色模式", "深色", "浅色", "跟随系统", "尺寸与字体", "界面语言", "窗格间距", "侧栏按钮", "空间标记", "帮手"] {
         assert!(tree.contains(label), "{label} is missing from the Chinese look section: {tree}");
     }
     for english in ["Appearance", "Pane gaps", "Sidebar button", "Space marks", "Helpers", "Size and fonts", "Language"] {
@@ -1642,7 +1737,7 @@ fn the_welcome_page_renders_in_simplified_chinese(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);
     let staged = Staged::new();
     let tree = chinese_frame(cx, &staged, "frame/welcome", "store-zh-welcome.json", props(), Some("this.page = 1;"));
-    for label in ["跟随系统", "浅色", "深色", "尺寸", "配色"] {
+    for label in ["跟随系统", "浅色", "深色", "尺寸", "外观模式"] {
         assert!(tree.contains(label), "{label} is missing from the Chinese welcome page: {tree}");
     }
     // A key shown as a label: the picker looks its names up by key.

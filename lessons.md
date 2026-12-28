@@ -54,3 +54,12 @@
 - mod 的具名导入缺的是链接错误，不是运行时错误。`import { translate } from "herdr"` 在没有这个导出的旧版 Herdr 上让整个 mod **加载失败**（`Could not find export`），`typeof translate === "function"` 那样的守卫救不了：模块根本没跑起来。要兼容旧版就用命名空间导入（`import * as herdr from "herdr"`，再 `herdr.translate?.(key)`），它缺了就是 `undefined`。
 - 协议里的错误不只是 `self.fail(...)`。`{"error": "..."}` 有好几条路：命令处理器的 `require_document()` 把 `slot.error` 直接回给 Agent，而 `slot.error` 的来源有两处——`mirror_sync.rs` 的 `Outcome::Undecodable` 与 `window.rs` 里机器状态的 `reason`。它们原来都用了 `tr()`，切换界面语言后 Agent 读到的文本就变了。凡是进 `{"error": "..."}` 的文本都要走英文常量。
 - 翻译门禁要查两类命令：带参数的（`pane.go:left`）与命令名本身的（`app.quit`）。上一轮只加了带参数的那条，macOS 的 `keys.macos.json` 里 `app.quit` / `app.hide` / `app.hide_others` / `window.minimize` / `terminal.select_all` 就漏过去了，按键绑定表里显示成「app quit」。两个 keys 文件都要扫。
+- 协议常量不能顺手改文案或标点。设备状态原因 `"{name} needs login; run hc machine login {name}"` 还被 `defaults/mods/toast/main.js` 的正则用来生成专用登录提示和复制按钮；加反引号或把 `needs login` 改成 `needs a login` 会同时破坏协议兼容与登录 toast。保持上游原文，只翻译人界面的标题和按钮。
+- Win98 的 `raw: true` 只跳过翻译，仍会解析 `&` 访问键；用户自己的名称还必须带 `noAccess: true`。菜单访问键匹配对这类项只认显式 `access`，带编号的空间菜单项把编号放 `access`，显示时再给前缀加下划线。否则“R&D”会被吞掉 `&` 并把 D 加下划线。
+- Win98 菜单项的 `label:` 必须放 `tr(...)` 的译文而不是 `win98.*` 键名：`menu.js` 的键盘访问键与 `menuSize()` 都直接读取这份文本。只改 `label()` 的显示会漏掉菜单快捷键和宽度计算。
+- 合并上游后要重查本地旧修复是否与新上游交互：例如上游新增的 toast 正则依赖旧的协议原文，本地此前“统一英文常量”的改写虽然保持了语言无关，却把协议文本本身改坏。对比差异时要连同默认 mod 中对消息的解析一起看。
+- Rust 漏翻扫描不能把任意 `#[cfg(test)]` 都当成测试模块开始：`terminal.rs` 等文件在生产代码中间有 `#[cfg(test)]` 辅助函数，提前置位会跳过它后面的全部界面代码。只在 `mod tests {` 处跳过，并把 `ensure!`、`bail!`、`.context(`、`hint:` 纳入界面文案 sink。
+- 译文不能进入业务标识或状态判断：更新提示条的 dismissal 用结构化版本键，Herd 期限用内部 `none` 值、显示时才翻译，Win98 扫雷选项 ID 与开始菜单访问键用稳定值。语言热切换时旧译文/旧 ID 会复活已关闭的提示或把译文发给协议。
+- 命令面板只翻译内置分组；第三方 mod 自带的 `group` 原样显示，但搜索文本要同时包含当前可见的分组译文，否则中文界面看得到「应用/项目」却搜不到。
+- 相对时间单位（`<1m`、`m`、`h`、`d`、`mo`、倒计时 `Xm Ys`）和 `detached` 哨兵也要走翻译键；显示值与 `same()`、`--ttl` 等比较/协议值分离。
+- 模块作用域的 `const x = tr(...)` 在 QuickJS 模块按源码缓存时不会随语言切换重算；需要热切换的文案放到函数或渲染期求值。能保留的 InputState 占位符要随语言切换重建，不能只在 init 翻译一次。

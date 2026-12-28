@@ -206,3 +206,10 @@ test("Win98 菜单项里用户自己的名字不会被翻译", () => {
     .map((item) => `${item.where}: ${JSON.stringify(item.label)}`);
   expect(own).toEqual([]);
 });
+
+test("Win98 菜单项的标签是译文，不是翻译键", () => {
+  const rawKeys = files.flatMap((file) =>
+    [...file.source.matchAll(/\blabel:\s*"(win98\.[a-z0-9_]+)"/g)].map((match) => `${file.name}: ${match[1]}`),
+  );
+  expect(rawKeys).toEqual([]);
+});

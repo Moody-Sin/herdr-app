@@ -77,10 +77,10 @@ const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
 function duration(ms) {
   const m = Math.floor(ms / 60000);
-  if (m < 1) return "<1m";
-  if (m < 60) return `${m}m`;
+  if (m < 1) return tr("time.less_than_minute", "<1m");
+  if (m < 60) return tr("time.minutes", "{count}m", { count: m });
   const h = Math.floor(m / 60);
-  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+  return h < 24 ? tr("time.hours", "{count}h", { count: h }) : tr("time.days", "{count}d", { count: Math.floor(h / 24) });
 }
 
 // The agent's icon from the app's program table: a one-color glyph or a picture.

@@ -611,9 +611,10 @@ The tab block says how each pane of the shown tab is wrapped:
 
 A floating block sits over its node, `edge` (`top`, `right`, `bottom`,
 `left`) and `align` along it (`start`, `center`, `end`), 12 px in. It sizes
-to its content (render nothing to hide it). People drag it anywhere; on
-release it springs to the nearest edge and third, and Herdr saves the new
-spot. Clicks and hovers on it never reach what's underneath.
+to its content (render nothing to hide it). Drag it anywhere except on
+selectable text and inputs. Let those handle their own drags by letting
+mouse-down propagate. On release the block springs to the nearest edge
+and third, and Herdr saves the new spot. Clicks and hovers on it never reach what's underneath.
 
 `peek` (side edges only) makes it a drawer: only that many px next to the
 edge show until it's hovered, then the rest slides out; it slides back a
@@ -726,6 +727,9 @@ shortcuts must then be added by hand.
 - Sections: `global`, `layout:<name>` (while `layouts/<name>.json` shows),
   `terminal` (a terminal has focus), `mod:<name>`. The more specific section
   wins: `layout:terminals` over `global`, `terminal` over both.
+  Keys bound to `terminal.copy` and `terminal.paste` in `terminal` also copy
+  and paste in text fields and copy selected mod text unless a `global`,
+  `layout:` or `mod:` binding uses the same key.
 - An action is a command (`name`, or `name:value`: the value fills the
   command's first argument), `send:<text>` (types into the terminal),
   `<mod>.<command>` (delivered to that mod's `nextCommand()`), or `terminal`
@@ -952,10 +956,14 @@ What's about the user, never a look:
   same choice. It changes built-in text only: command names, settings keys,
   terminal output, agent titles and your own mods' text stay as they are.
   Mods read it with `settings().locale` and translate with `translate(key, args)`.
-  `translate` returns the key itself when it has no entry, so a mod keeps
-  working with an older Herdr. Reach it through the module object, not a named
-  import: `import * as herdr from "herdr"` then `herdr.translate?.(key, args)`,
-  because a named import of a missing export stops the mod from loading at all.
+  `translate` returns the key itself when it has no entry. A mod that must load
+  on an older Herdr, which has no `translate` export, should reach it through
+  the module object: `import * as herdr from "herdr"` then
+  `herdr.translate?.(key, args)`, treating an absent export or a result equal
+  to the key as untranslated and falling back to its own English text. A named
+  import of a missing export stops the mod from loading at all. The shipped
+  built-in mods are rewritten with this app and target its exports; use the
+  module-object form in your own or cloned mods that may run on an older version.
   The keys ship in `locales/en-US.json` and
   `locales/zh-CN.json` under the app's folder (`appHome()`), where a mod can
   read them with `readTextFile`; a mod that wants its own translations keeps
@@ -1155,6 +1163,19 @@ has 124 programs (agents, editors, runtimes, tools, databases, infra);
   again after a popup over it closes. Leave with `run("pane.go", {direction})`.
   Without this opt-in, navigation and clicks stay unchanged.
 
+- A local Git project can share views in `.herdr/mods/<name>/main.js` in its
+  main checkout. All its worktrees use that copy. Git submodules do not
+  offer project mods. Herdr asks before copying
+  them into app-home `mods/.projects/` and again when the files change.
+  Edit the project source and leave the installed copies and
+  `project-mods.json` to Herdr. No links, link handlers, layouts or settings.
+  The focused terminal determines which project entries appear in the
+  palette. Unless an entry opens the view, Herdr adds “Open <name>”.
+  Floating views hide outside the project
+  and return with their state. Saved tabs reopen like other mod tabs.
+  Herdr drops notifications from project mods while you’re in another project.
+  Project mods open as windows by default. The fallback entry becomes
+  “Close <name>” while the window is open. Explicit popups and dialogs close on an outside click.
 - `"palette"` in `mod.json` adds entries each time the command palette opens.
   For example, `"palette": [{ "title": "TUI sessions", "command": "mod.open", "args": { "name": "tui-sessions" }, "words": "agents" }]`.
   Use an app command with its required arguments in `args`, or this mod's own
@@ -1198,6 +1219,8 @@ has 124 programs (agents, editors, runtimes, tools, databases, infra);
   default sidebar nests worktree spaces under their repo's and shows each
   space's repo, branch, ahead/behind and uncommitted changes). Shipped mods
   are Herdr's; duplicate with `mod.clone` before editing.
+
+Go to (`picker`) finds tabs by space, tab, program, pane, terminal and sub-agent names or titles. Words can match in any order.
 
 ### Terminal link handlers
 
@@ -1464,8 +1487,9 @@ All of it is in `herdr.d.ts`. In short:
   `notify({ title, body, level, icon, timeout })` posts a notification using the
   delivery selected in Settings > Alerts. In-app delivery uses the layout's toast mod.
 - Windows (`kind: "window"`): stay open until closed, over the layout and
-  under dialogs; a press the mod doesn't stop drags it (stop it on your
-  controls, like a title bar's buttons), it stays where dropped, and the one
+  under dialogs. Drag a window to move it. Selectable text and inputs handle
+  their own drags, so let mouse-down propagate there. Stop it on controls
+  like title bar buttons. The window stays where dropped, and the one
   pressed last is on top. Sized by content unless `width`/`height`; at `at`
   or centered. `key: "name"` remembers its spot (opening that key again
   replaces it); `keep: true` with a key reopens it on the next start. A
@@ -1529,9 +1553,10 @@ All of it is in `herdr.d.ts`. In short:
   mod: `cx.spawn(async (cx) => { for (;;) { const c = await nextCommand(); …; cx.notify(); } })`).
 - `translate(key, args)` returns a built-in interface string in the person's
   language (see `locale` under `settings.json`); it returns the key itself when
-  it has no entry, so a mod keeps working with an older Herdr. Reach it as
-  `herdr.translate?.(key, args)` after `import * as herdr from "herdr"`: a
-  named import of a missing export stops the mod from loading at all.
+  it has no entry. Mods that may run on an older Herdr, which lacks this export,
+  should reach it as `herdr.translate?.(key, args)` after `import * as herdr from
+  "herdr"` and fall back when it is absent: a named import of a missing export
+  stops the mod from loading at all. The shipped mods target this app version.
 
 Mods are trusted code: commands and network access (including `fetch`) are unrestricted.
 Other built-ins: `localStorage` (shared by mod and props), `console.log`, `fetch`,

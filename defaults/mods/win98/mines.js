@@ -119,14 +119,14 @@ export default class Mines {
       if (cmd === "marks" && !this.options.marks) this.cells.forEach((c) => { if (c.mark === 2) c.mark = 0; });
       this.save();
     } else if (cmd === "exit") { setApp("mines", null); this.reset(); }
-    else if (cmd === "best") openDialog("message", { title: tr("win98.fastest", "Fastest Mine Sweepers"), text: ["beginner", "intermediate", "expert"].map((s) => tr("win98.seconds", "{level}: {seconds} seconds", { level: tr(`win98.${s}`, s), seconds: this.options.best[s] ?? 999 })).join("\n") });
+    else if (cmd === "best") openDialog("message", { title: tr("win98.fastest", "Fastest Mine Sweepers"), text: ["beginner", "intermediate", "expert"].map((s) => tr("win98.seconds", "{level}: {seconds} seconds", { level: tr(`win98.level_${s}`, s[0].toUpperCase() + s.slice(1)), seconds: this.options.best[s] ?? 999 })).join("\n") });
   }
 
   menuItems(help) {
     if (help) return [
       { label: tr("win98.menu_contents", "&Contents"), act: { run: ["app.help"] } },
       { sep: true },
-      { label: "win98.about_mines_menu", act: { dialog: { kind: "message", title: tr("win98.about_mines", "About Mines"), text: tr("win98.about_mines_text", "Mines\nHerdr 98\n\nFind all the mines without uncovering one.\nRight-click to mark a mine. Double-click a number to clear its neighbors.") } } },
+      { label: tr("win98.about_mines_menu", "&About Mines..."), act: { dialog: { kind: "message", title: tr("win98.about_mines", "About Mines"), text: tr("win98.about_mines_text", "Mines\nHerdr 98\n\nFind all the mines without uncovering one.\nRight-click to mark a mine. Double-click a number to clear its neighbors.") } } },
     ];
     // The name is already the locale's text; `raw: true` keeps `label()` from
     // looking it up a second time.

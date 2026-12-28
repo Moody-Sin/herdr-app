@@ -5,7 +5,7 @@
 import { div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { props, closeOverlay, setShared, shared } from "herdr";
-import { C, ASSETS, MENU, unit, root, bevel, label, icon, perform, openMenu, etch, scale, gradient } from "./kit.js";
+import { C, ASSETS, MENU, unit, root, bevel, label, menuAccessMatches, icon, perform, openMenu, etch, scale, gradient } from "./kit.js";
 
 function openMenus() {
   return shared("win98.menus") ?? [];
@@ -122,7 +122,7 @@ export default class Menu {
       default: {
         // An access key picks its item.
         const ch = (e.key_char ?? e.key ?? "").toLowerCase();
-        const i = items.findIndex((it) => !it.sep && (it.label ?? "").toLowerCase().includes("&" + ch));
+        const i = items.findIndex((it) => !it.sep && menuAccessMatches(it, ch));
         if (i < 0) return;
         this.at = i;
         if (items[i].sub) this.openSub(i, null);
@@ -138,6 +138,10 @@ export default class Menu {
     const on = i === this.at && !it.disabled;
     const h = start ? MENU.startRow : MENU.row;
     const fg = it.disabled ? C.disabled : on ? C.selectText : C.text;
+    const text = label(it.label, { bold: it.bold, raw: it.raw, noAccess: it.noAccess });
+    const shown = it.noAccess && it.access
+      ? h_flex().items_center().child(label(`&${it.access} `, { bold: it.bold })).child(text)
+      : text;
     const lead = start
       ? div().w(u(40)).flex_none().flex().items_center().justify_center().child(it.icon ? icon(u, it.icon, 32) : it.img ? image(it.img).w(u(32)).h(u(32)) : div())
       : div()
@@ -170,7 +174,7 @@ export default class Menu {
         } else this.choose(it);
       })
       .child(lead)
-      .child(div().flex_1().min_w(0).child(label(it.label, { bold: it.bold, raw: it.raw })))
+      .child(div().flex_1().min_w(0).child(shown))
       .when(Boolean(it.shortcut), (el) => el.child(div().flex_none().pl(u(16)).child(it.shortcut)))
       .child(
         div()

@@ -8,7 +8,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { spaces, panes, agents, run, shared, setShared, nextCommand, exec, layouts, home, settings, openOverlay, closeOverlay } from "herdr";
 import {
   C, ASSETS, unit, root, bevel, button, etch, grip, icon, programIcon, sfx, apps, setApp, label, own,
-  fitLayout, openMenu, openDialog, dither, perform, tr,
+  fitLayout, openMenu, openDialog, dither, perform, tr, statusLabel,
 } from "./kit.js";
 
 // Agents the Start menu offers when installed: [command, name, icon].
@@ -227,12 +227,15 @@ export default class Taskbar {
       label: name,
       // The agent's own name, not a built-in label: it must not be translated.
       raw: true,
+      noAccess: true,
       img: ico,
       act: { run: ["tab.new", { name, argv: [cmd] }] },
     }));
     const spaceItems = spaces().map((p, i) => ({
-      label: `${i < 9 ? `&${i + 1} ` : ""}${p.name}`,
+      label: p.name,
       raw: true,
+      noAccess: true,
+      access: i < 9 ? String(i + 1) : undefined,
       icon: p.active ? "folder-open" : "folder",
       act: { run: ["space.select", { id: p.id }] },
     }));
@@ -241,6 +244,7 @@ export default class Taskbar {
       // A layout's name is the person's own text: a layout called "Mines" is
       // not the Mines game.
       raw: name !== "win98",
+      noAccess: name !== "win98",
       radio: name === "win98",
       act: { run: ["layout.switch", { name }] },
     }));
@@ -265,7 +269,7 @@ export default class Taskbar {
             ],
           },
           { label: tr("win98.agents", "Agents"), icon: "programs", sub: agentItems.length ? agentItems : [{ label: tr("win98.empty", "(Empty)"), disabled: true }] },
-          { label: tr("win98.dos_prompt", "DOS Prompt"), icon: "dos", act: { run: ["tab.new", { name: "DOS Prompt" }] } },
+          { label: tr("win98.dos_prompt", "DOS Prompt"), icon: "dos", act: { run: ["tab.new", { name: tr("win98.dos_prompt", "DOS Prompt") }] } },
           { label: tr("win98.new_space", "New Space..."), icon: "folder", act: { dialog: { kind: "prompt", title: tr("win98.new_space_title", "New Space"), text: tr("win98.type_new_space", "Type a name for the new space:"), icon: "folder", machines: true, command: { name: "space.new", args: {} } } } },
         ],
       },
@@ -274,7 +278,7 @@ export default class Taskbar {
         label: tr("win98.settings", "S&ettings"),
         icon: "settings",
         sub: [
-          { label: "win98.control_panel_menu", icon: "control", act: { run: ["app.settings", {}] } },
+          { label: tr("win98.control_panel_menu", "&Control Panel"), icon: "control", act: { run: ["app.settings", {}] } },
           { label: tr("win98.display", "&Display..."), icon: "display", act: { dialog: { kind: "display" } } },
           { label: tr("win98.layouts", "&Layouts"), icon: "programs", sub: layoutItems },
           { label: tr("win98.taskbar_start_menu", "&Taskbar & Start Menu..."), icon: "taskbar", act: { dialog: { kind: "display" } } },
@@ -285,7 +289,7 @@ export default class Taskbar {
         icon: "find",
         sub: [
           { label: tr("win98.commands", "&Commands..."), icon: "find", act: { run: ["app.palette", {}] } },
-          { label: "win98.agents_menu", icon: "find", act: { dialog: { kind: "taskman" } } },
+          { label: tr("win98.agents_menu", "&Agents..."), icon: "find", act: { dialog: { kind: "taskman" } } },
         ],
       },
       { label: tr("win98.help", "&Help"), icon: "help", act: { run: ["app.help", {}] } },
@@ -352,7 +356,7 @@ export default class Taskbar {
         toggled: pressed,
         pad: [0, 3],
         h: 22,
-        tooltip: `${t.name}${p?.program ? ` - ${p.program.name}` : ""}${t.status ? ` (${t.status === "working" ? tr("common.working", "working") : t.status === "blocked" ? tr("common.needs_you", "needs you") : t.status === "done" ? tr("common.finished", "finished") : t.status})` : ""}`,
+        tooltip: `${t.name}${p?.program ? ` - ${p.program.name}` : ""}${t.status ? ` (${statusLabel(t.status)})` : ""}`,
         onRight: () =>
           openMenu([
             { label: tr("win98.restore", "&Restore"), act: { run: ["tab.select", { id: t.id }] }, disabled: pressed },
@@ -441,7 +445,7 @@ export default class Taskbar {
           .id(`tray-${a.address}`)
           .relative()
           .flex_none()
-          .tooltip(`${a.program?.name ?? a.app ?? "Agent"}: ${a.status === "working" ? tr("common.working", "working") : a.status === "blocked" ? tr("common.needs_you", "needs you") : a.status === "done" ? tr("common.finished", "finished") : a.status === "idle" ? tr("common.idle", "idle") : a.status} - ${a.space_name} \\ ${a.tab_name}`)
+          .tooltip(`${a.program?.name ?? a.app ?? "Agent"}: ${statusLabel(a.status)} - ${a.space_name} \\ ${a.tab_name}`)
           .on_click(() => run("agent.focus", { terminal: a.address }))
           .child(programIcon(u, a.program, 16))
           .when(Boolean(badge), (el) =>
@@ -512,7 +516,7 @@ export default class Taskbar {
     ).flex_none();
 
     const ql = [
-      this.quick(u, "dos", "dos", tr("win98.dos_prompt", "DOS Prompt"), { run: ["tab.new", { name: "DOS Prompt" }] }),
+      this.quick(u, "dos", "dos", tr("win98.dos_prompt", "DOS Prompt"), { run: ["tab.new", { name: tr("win98.dos_prompt", "DOS Prompt") }] }),
       ...AGENTS.filter((a) => this.installed.includes(a[0]))
         .slice(0, 2)
         .map(([cmd, name, ico]) => this.quick(u, cmd, programIcon(u, { icon: ico, tint: false }, 16), name, { run: ["tab.new", { name, argv: [cmd] }] })),

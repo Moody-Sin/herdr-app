@@ -203,10 +203,12 @@ those files or the generated guide. The app rewrites them on start.
   the same choice. It affects built-in text only, so do not translate
   command names, keys, file names or the person's own mod text. Mods read
   `settings().locale` and render built-in strings with `translate(key, args)`;
-  it returns the key itself when there is no entry, so a mod keeps working
-  with an older Herdr. Reach it through the module object
-  (`import * as herdr from "herdr"`, then `herdr.translate?.(key, args)`): a
-  named import of a missing export stops the mod from loading at all.
+  it returns the key itself when there is no entry. A mod that must load on an
+  older Herdr, which has no `translate` export, should reach it through the
+  module object (`import * as herdr from "herdr"`, then
+  `herdr.translate?.(key, args)`) and fall back when it is absent: a named
+  import of a missing export stops the mod from loading at all. The shipped
+  built-in mods are rewritten with this app and target its exports.
   The built-in keys live in `locales/en-US.json` and
   `locales/zh-CN.json` under the app's folder (`appHome()`), where a mod can
   read them with `readTextFile`.

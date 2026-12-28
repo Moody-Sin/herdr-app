@@ -461,7 +461,8 @@ export default class Spaces extends View {
   // and master/main go: nearly every space is on one. When the row is full, it
   // and the name both start from their text's width and give way in proportion.
   gitTail(g, tree, name, t) {
-    const raw = g.branch ?? "detached";
+    const detached = g.branch == null || g.branch === "(detached)";
+    const raw = detached ? "detached" : g.branch;
     const fullName = name.toLowerCase();
     const emoji = EMOJI.exec(name)?.[0];
     const label = emoji ? name.slice(emoji.length).trim().toLowerCase() : fullName;
@@ -469,7 +470,8 @@ export default class Spaces extends View {
       const text = a.toLowerCase();
       return text === fullName || text === label;
     };
-    const branch = same(raw) || raw === "master" || raw === "main" ? "" : raw;
+    const shown = detached ? tr("worktree.detached", "detached") : raw;
+    const branch = same(raw) || (detached && same(shown)) ? "" : detached || (raw !== "master" && raw !== "main") ? shown : "";
     const repo = tree || same(g.name) ? "" : g.name;
     const where = [repo, branch].filter(Boolean).join(" \u00b7 ");
     return h_flex()

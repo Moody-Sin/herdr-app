@@ -139,9 +139,14 @@ function modEntry(p, known) {
   const group = typeof p.group === "string" ? p.group.trim() : "";
   return {
     name: p.command, args, group: group && group !== "Recent" ? group : "Mod",
+    rawGroup: Boolean(group && group !== "Recent") && !p.builtinGroup,
     title: p.title, words: `${typeof p.words === "string" ? p.words : ""} ${p.mod}`,
     modArgs: c?.args,
   };
+}
+
+function groupName(e) {
+  return e.rawGroup ? e.group : label(`group.${e.group}`, e.group);
 }
 
 function entryId(name, args) {
@@ -150,6 +155,19 @@ function entryId(name, args) {
 }
 
 // Every entry for the state we're in now.
+function projectEntries(projects) {
+  const known = new Map(commands().map((c) => [c.name, c]));
+  return projects.flatMap(({ id, name, palette, open }) => {
+    const entries = Array.isArray(palette) ? palette.filter(isObject).map(p => ({ ...p, mod: id })) : [];
+    const opens = p => (p.command === "mod.open" && p.args?.name === id) || p.args?.mod === id;
+    if (!entries.some(p => opens(p) && modEntry(p, known))) {
+      const title = open ? label("palette.project_close", "Close {name}", { name }) : label("palette.project_open", "Open {name}", { name });
+      entries.push({ title, group: "Project", builtinGroup: true, command: "mod.open", args: { name: id }, mod: id });
+    }
+    return entries;
+  });
+}
+
 function entries(mods = []) {
   const known = new Map(commands().map((c) => [c.name, c]));
   const mac = win()?.platform === "macos";
@@ -293,11 +311,11 @@ export default class Palette extends View {
     this.scroll = 0;
     this.recent = JSON.parse(localStorage.getItem("recent") ?? "[]");
     this.handle = cx.focus_handle();
-    this.mods = [];
+    this.mods = projectEntries(props().projects ?? []);
     cx.spawn(async (cx) => {
       const mods = await modPalettes(appHome());
       if (!mods.length) return;
-      this.mods = mods;
+      this.mods.push(...mods);
       cx.notify();
     });
   }
@@ -329,13 +347,13 @@ export default class Palette extends View {
       const recent = this.recent.map((id) => all.find((e) => e.id === id)).filter(Boolean).slice(0, 5);
       const rest = GROUPS.slice(1).flatMap((g) => all.filter((e) => e.group === g && !recent.includes(e)));
       const others = all.filter((e) => !GROUPS.includes(e.group) && !recent.includes(e));
-      return [...recent.map((e) => ({ e, head: label("group.Recent", "Recent") })), ...[...rest, ...others].map((e) => ({ e, head: label(`group.${e.group}`, e.group) }))];
+      return [...recent.map((e) => ({ e, head: label("group.Recent", "Recent") })), ...[...rest, ...others].map((e) => ({ e, head: groupName(e) }))];
     }
     const rank = (e) => this.recent.indexOf(e.id);
     return all
       .map((e) => {
         const title = fuzzy(q, e.title);
-        const more = fuzzy(q, `${e.group} ${e.title} ${e.name} ${e.words}`);
+        const more = fuzzy(q, `${e.group} ${groupName(e)} ${e.title} ${e.name} ${e.words}`);
         const best = title ?? (more && { score: more.score - 4, hits: [] });
         return best && { e, score: best.score, hits: best.hits };
       })
@@ -417,7 +435,7 @@ export default class Palette extends View {
           .hover((s) => s.bg(t.hover))
           .on_click(() => this.go(r.e))
           .child(div().flex_1().min_w(0).child(this.title(t, r.e.title, r.hits, on)))
-          .when(Boolean(this.query), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(label(`group.${r.e.group}`, r.e.group))))
+          .when(Boolean(this.query), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(groupName(r.e))))
           .when(Boolean(k), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(formatShortcut(k, mac)))),
       );
     });

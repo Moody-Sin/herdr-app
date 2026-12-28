@@ -148,6 +148,7 @@ mod tests {
 
     #[test]
     fn folder_uploads_are_refused_one_by_one() {
+        let _guard = crate::i18n::LanguageGuard::english();
         struct Scratch(PathBuf);
         impl Drop for Scratch {
             fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }

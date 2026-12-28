@@ -107,7 +107,8 @@ function translated(text) {
  * A language that writes its access key the Chinese way, `文件(&F)`, gets the
  * F underlined and the parentheses kept.
  * `o.raw` keeps the text as it is: it is the person's own name, not a
- * built-in label, and must not be translated.
+  * built-in label, and must not be translated.
+ * `o.noAccess` keeps `&` literal too: a person's name can contain one.
  */
 export function label(text, o = {}) {
   const raw = String(text ?? "");
@@ -136,6 +137,22 @@ function accessKey(s) {
 
 export function plain(text) {
   return String(text ?? "").replace(/&(.)/, "$1");
+}
+
+/** Whether a key picks a menu item; raw names only use their explicit number. */
+export function menuAccessMatches(item, key) {
+  const ch = String(key ?? "").toLowerCase();
+  if (!ch) return false;
+  if (item.noAccess) return String(item.access ?? "").toLowerCase() === ch;
+  return String(item.label ?? "").toLowerCase().includes("&" + ch);
+}
+
+/** A terminal or tab status word in the current language. */
+export function statusLabel(status) {
+  return status === "working" ? tr("common.working", "working")
+    : status === "blocked" ? tr("common.needs_you", "needs you")
+      : status === "done" ? tr("common.finished", "finished")
+        : status === "idle" ? tr("common.idle", "idle") : String(status ?? "");
 }
 
 /** The root of every role: Win98 font, size and text color. */
@@ -398,7 +415,8 @@ export function menuSize(items, start = false) {
       continue;
     }
     rows++;
-    longest = Math.max(longest, plain(it.label).length);
+    const text = it.noAccess ? `${it.access ? `${it.access} ` : ""}${it.label ?? ""}` : plain(it.label);
+    longest = Math.max(longest, text.length);
     keys = Math.max(keys, (it.shortcut ?? "").length);
   }
   const row = start ? MENU.startRow : MENU.row;
@@ -414,7 +432,7 @@ function zoom() {
 /**
  * Opens a Win98 popup menu (the menu role). items: [{ label: "&New", icon,
  * shortcut, act: { run: [command, args], dialog, app, ... }, sub: [items],
- * disabled, checked, radio, bold, sep: true }]. at: window px, or
+ * disabled, checked, radio, bold, sep: true, noAccess, access }]. at: window px, or
  * { above: bounds } (the Start menu, over its button). Returns its overlay id.
  */
 export function openMenu(items, at, o = {}) {

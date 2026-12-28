@@ -523,7 +523,9 @@ export const herdPage = {
         } : undefined))
         .child(this.button(t, "st-device-no-expiry", tr("herd.remove_expiry", "Remove expiry"), canChange
           ? (_e, cx) => access(expiryKey, ["--no-expiry"], cx) : undefined)) : div();
-      accessRows.push(this.row(t, days ? tr("herd.access_ends_in", "Access ends in {days} days", { days: String(days) }) : tr("herd.access_expired", "Access expired"), "", expiry));
+      accessRows.push(this.row(t, days === 1
+        ? tr("herd.access_ends_in_one", "Access ends in 1 day")
+        : days ? tr("herd.access_ends_in", "Access ends in {days} days", { days: String(days) }) : tr("herd.access_expired", "Access expired"), "", expiry));
       if (error(expiryKey)) accessRows.push(div().px(16).py(8).child(this.notice(t, error(expiryKey))));
     }
     return v_flex().gap(20)

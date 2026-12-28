@@ -1,65 +1,33 @@
 # 进度日志
 
-## 会话：上游差异复核 + 翻译质量与缺失修复（第七轮独立复核）
+## 会话：合并上游最新基线 + 简体中文集成复核（第八轮）
 
-### 当前状态
-- **阶段：** 4 - 验证与交付（完成）
-- **开始时间：** 当前会话
+### 已完成
 
-### 已执行操作
-- 刷新 `upstream/master`（`3b155aa`）：`git rev-list --left-right --count upstream/master...HEAD` = `0 38`，
-  上游无新提交，本地 38 个提交全是中文集成。
-- 基线测试：Bun 287 通过；Rust `herdr-app --bins` 690 通过 / 0 失败；`api_lock` 2 通过；
-  `bun scripts/docs.ts check` 通过；`cargo build --locked` 通过。
-- `cargo test -p herdr-app`（含集成测试）：只有 `kitchen_sink` 失败。用 `git stash` 在改动前的
-  基线上复现了同一个失败（`incomplete deflate stream`），确认是上游已知的 Windows `Buffer`
-  缺陷，与本次改动无关。
-- 独立审查（不复用既有门禁）：
-  - 自写扫描器独立列出 Rust 与 JS 的「上屏点」漏翻（只剩产品名与颜色等合理项）。
-  - 逐条比对 904 处 `tr(key, fallback)` 的 fallback 与 en-US 是否逐字相同：全部一致。
-  - 逐条比对所有 locale 占位符与调用方实际传入的参数：全部传齐。
-  - 查「同英文不同译文」「同中文不同英文」的键冲突：只剩同义不同措辞的合理情况。
-  - 从两个 keys 文件反推按键绑定表需要的键，发现 5 条 macOS 命令没有名字。
-  - 端到端跑 `herdr-app check`：命名空间导入可用，具名导入缺导出时是链接错误。
-  - 端到端跑 `herdr-app feedback`：`locale: zh-CN` 显示中文，`en-US` 显示英文。
+- 获取上游：`3b155aa..b2d1c24` 共 15 个新提交；合并到本地并解决 2 处冲突。
+- 新上游界面中文化：`project_mods.*`、`palette.project_*`、`group.Project`、
+  `picker.agent/terminal`、`terminal.size_differs` 等。
+- 独立审查后修复：协议原因原文、Win98 raw/noAccess/访问键/最佳成绩/机器名、
+  Herd 期限哨兵与 ID、更新 pill dismissal、palette 自定义分组与中文分组搜索、
+  重命名弹窗、终端重连/结束原因、默认终端标题、detached、相对时间单位、
+  Win98 Agent 状态与 DOS 标签、Herd 单复数、热切换 fallback/字体搜索占位符。
+- 翻译质量润色：欢迎页、状态计数、外观模式、邀请码、Win98/工作树提示等。
+- 门禁：Rust i18n 扫描修复 cfg(test) 截断并扩展 sink；JS fallback 覆盖 label；
+  Win98 访问键/raw/键名门禁；Windows worktree 30s 超时。
+- 文档：README 补项目 mod、picker 搜索、剪贴板快捷键；CHANGELOG/lessons 更新；
+  CHANGELOG 0.1.19–0.1.21 译文。
 
-### 本轮修复
+### 验证记录
 
-**Bug B1（破坏性，协议）**：布局读取失败的原因被翻译后回给 Agent。
-`mirror_sync.rs` 的 `Outcome::Undecodable` 用界面文案，`require_document()` 把
-`slot.error` 放进 `{"error": "..."}`。切换界面语言后 Agent 读到的文本就变了。
-改回英文常量 `PROTOCOL_CANNOT_READ_LAYOUT` / `PROTOCOL_LAYOUT_NO_VERSION` /
-`PROTOCOL_LAYOUT_WRITE_NO_VERSION`。
-
-**Bug B2（破坏性，协议）**：机器需要更新/登录的原因同样被翻译后回给 Agent。
-`window.rs` 里 `slot.connection(..., reason)` 的 `reason` 来自
-`tr("window.machine_needs_update")` 等，改回英文常量
-`PROTOCOL_MACHINE_NEEDS_UPDATE` / `PROTOCOL_MACHINE_NEEDS_LOGIN`。
-界面上的状态仍由侧栏与欢迎页自己翻译。
-
-**Bug B3（翻译缺失）**：按键绑定表里 macOS 独有的 5 条命令显示英文：
-「app quit」「app hide」「app hide others」「window minimize」「terminal select all」。
-补上 `help.action.app.quit` / `app.hide` / `app.hide_others` /
-`window.minimize` / `terminal.select_all`（en + zh）。
-
-**门禁 B4**：上一轮的门禁只查带参数的命令、只扫 `keys.json`。
-新增一条「命令名本身要有键」，两个 keys 文件都扫。
-
-**清理**：随之失效的 6 条 locale 键（`window.machine_*`、`window.cannot_read_layout`、
-`window.layout_*_no_version`）与 `machine_state()` 一并删除。
-
-### 验证结果
-- Bun 全量：288 通过 / 0 失败（基线 287，+1）
-- Rust `herdr-app --bins`：690 通过 / 0 失败 / 2 忽略
-- Rust `i18n::` 连跑 5 轮：11 通过 / 0 失败
-- Rust `api_lock`：2 通过
-- `bun scripts/docs.ts check`：通过
-- `cargo build --locked`：通过
-- 端到端：`herdr-app feedback` 在 `locale: zh-CN` 下显示中文、`en-US` 下显示英文
-- 端到端：`herdr-app check` 验证命名空间导入可用、具名导入缺导出时是链接错误
-- CHANGELOG / lessons / task_plan / findings 更新
-
-### 已知未修（非本仓库问题）
-- `kitchen_sink` 在 Windows 上失败：mod 引擎里 `Buffer`/TypedArray 的字节到 Rust 时会变空，
-  `deflateSync` 压的是空数据。根因在 vendored `llrt_utils` 的 `ObjectBytes` 路径，
-  用户可见影响为零（应用自身不使用 `zlib`/`buffer`）。
+- 前一轮基线：Bun 288/288（带 Git sh PATH）；Rust bins 690/690（2 ignored）。
+- 本轮 Bun 定向：locales/coverage/palette/picker/win98/settings/tabs/agents 115/115；
+  files/machine-add/worktree 61/61；新增测试后继续全量复跑。
+- Rust i18n：11/11，连跑 3 轮均通过（含修复后的扫描器）。
+- Rust 全量 bins：712 passed / 0 failed / 2 ignored。
+- `api_lock`：2 passed / 0 failed / 2 ignored。
+- 全量 Bun：298 passed / 0 failed（17 文件，3426 expect）。
+- `cargo build --locked`：通过。
+- `bun scripts/docs.ts check`：Checked references and CLI examples in 5 pages，通过。
+- 端到端：`herdr-app feedback "smoke message"` 在 zh-CN 下输出中文失败提示、en-US
+  下输出英文提示（退出码均为 1，临时 home 已清理）；`herdr-app check defaults/mods/picker`
+  通过（退出码 0）。

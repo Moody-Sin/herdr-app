@@ -329,7 +329,8 @@ mod tests {
         let sinks = [
             "\"title\"", "\"body\"", ".child(", ".tooltip(", ".placeholder(", "fail(",
             "error_notice(", "layout_notice(", "Undecodable(", "Blocked(", "Unavailable(",
-            "title:", "body:", "eprintln!", "Err(", "ok_or(", "Error::other(",
+            "title:", "body:", "hint:", "eprintln!", "Err(", "ok_or(", "Error::other(",
+            "ensure!(", "bail!(", ".context(",
         ];
         let literal_pattern = regex::Regex::new(r#""([^"]+)""#).unwrap();
         let mut leftovers: Vec<String> = Vec::new();
@@ -347,11 +348,9 @@ mod tests {
                 if trimmed.starts_with("//") || trimmed.starts_with("*") {
                     continue;
                 }
-                // A test's own module is not a message the app shows.
-                if trimmed == "#[cfg(test)]" {
-                    in_tests = true;
-                    continue;
-                }
+                // A test's own module is not a message the app shows. A
+                // `#[cfg(test)]` helper inside production code is not the
+                // start of that module, and must not hide what follows it.
                 if trimmed == "mod tests {" {
                     in_tests = true;
                     continue;

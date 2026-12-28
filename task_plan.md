@@ -1,88 +1,68 @@
-# 任务计划：上游差异复核 + 简体中文翻译修复（第七轮独立复核）
+# 任务计划：合并上游最新基线 + 简体中文集成复核（第八轮）
 
 ## 目标
 
-第七轮独立复核本地分支与上游 `master` 的差异，检查本地改动是否造成行为破坏，
-检查简体中文翻译的质量与缺失，全部修复优化。
+合并上游 `upstream/master` 的新改动，独立复核本地修改是否造成行为破坏，检查并
+修复简体中文翻译的质量与缺失，完成验证与交付。
 
 ## 当前状态
 
 完成。
 
-## 阶段 1：上游差异复核
+## 阶段 1：上游差异与合并
 
-- [x] `git fetch upstream`：上游仍是 `3b155aa`，无新提交；本地领先 38
-- [x] 基线：Bun 287 通过 / 0 失败；Rust `herdr-app --bins` 690 通过 / 0 失败 / 2 忽略
-- [x] `cargo build --locked` 通过；`bun scripts/docs.ts check` 通过；`api_lock` 2 通过
-- [x] `cargo test -p herdr-app`：仅 `kitchen_sink` 失败，原因是上游已知的 Windows
-      `Buffer`/TypedArray → Rust 空字节缺陷（`incomplete deflate stream`，见 lessons.md）。
-      已用 `git stash` 在改动前的基线上复现同一个失败，确认与本次改动无关。
+- [x] `git fetch upstream`：上游从 `3b155aa` 前进到 `b2d1c24`（15 个新提交，
+      包括项目空间 mod、picker 按窗格/终端/子 Agent 名称搜索、标签查找、
+      剪贴板快捷键、终端/语法/性能修复等）。
+- [x] 合并 `upstream/master`，解决 `defaults/mods/picker/main.js` 与
+      `src/terminal.rs` 冲突，保留上游新行为并接回本地翻译机制。
+- [x] 新上游界面本地化：项目 mod 授权卡片/错误与保留提示、命令面板项目分组
+      与打开/关闭标题、picker 默认终端/Agent 标签、终端尺寸不一致提示。
 
-## 阶段 2：独立审查发现
+## 阶段 2：独立审查与修复
 
-### B1（破坏性，协议）：布局读取失败的原因被翻译后回给 Agent
-`src/mirror_sync.rs` 的 `Outcome::Undecodable(...)` 用 `tr("window.cannot_read_layout")`
-等界面文案；`src/window.rs` 的 `require_document()` 把 `slot.error` 直接放进
-`{"error": "..."}` 回给 Agent。切换界面语言后，Agent 读到的错误文本会变。
-上一轮修好的 `PROTOCOL_*` 常量只覆盖了 `self.fail(...)` 那条路，这三条漏了。
+### 行为/协议边界
 
-### B2（破坏性，协议）：机器连接失败的原因被翻译后回给 Agent
-`src/window.rs` 里 `slot.connection(..., reason)` 的 `reason` 来自
-`tr("window.machine_needs_update")` 等界面文案，随后 `require_document()` 把它
-放进 `{"error": "..."}`。同一问题。
+- [x] 恢复机器登录/更新原因的英文协议原文（含设备名、无 Markdown 装饰），
+      设备登录 toast 的专用标题与复制命令按钮重新可用。
+- [x] Win98 `raw: true` 用户名称增加 `noAccess`，菜单访问键只读显式 `access`；
+      开始菜单编号访问键、菜单宽度与实际译文恢复。
+- [x] Win98 最佳成绩使用纯级别名，不再带访问键；新建空间/运行对话框的机器名
+      使用 raw/noAccess，避免被当内置标签翻译。
+- [x] Herd 到期哨兵改为内部 `none`，选项与 Win98 扫雷选项使用稳定元素 ID。
+- [x] 更新提示条 dismissal 使用语言无关的结构化键，切语言后不会重新弹出。
+- [x] 命令面板只翻译内置分组，第三方 mod 分组原样显示；搜索同时匹配本地化
+      分组名。
+- [x] 重命名弹窗、终端重连/退出原因、默认终端标题、分离 HEAD、Win98 状态与
+      DOS 标签、相对时间单位接入中文。
+- [x] Python/JS 模块作用域提前求值的 SSH 兜底提示改为按渲染求值；设置页切换
+      语言后重建字体搜索 InputState。
+- [x] Herd 到期提示恢复英文正确单复数。
 
-### B3（翻译缺失）：按键绑定表里 5 条 macOS 命令没有自己的名字
-`defaults/keys.macos.json` 绑定了 `app.quit` / `app.hide` / `app.hide_others` /
-`window.minimize` / `terminal.select_all`，但 `help.action.*` 里没有对应的键。
-按键绑定表在中文下显示「app quit」「app hide」「window minimize」
-「terminal select all」——命令名本身是英文。
-（上一轮只补了带参数的命令，漏了「命令名本身不在键表里」这一类。）
+### 门禁与测试
 
-### B4（门禁缺口）：门禁只查「带参数的命令」，不查「命令名本身没有键」
-`scripts/locales.test.ts` 上一轮新增的用例只覆盖 `name:arg` 形式，
-`app.quit` 这种没有参数的命令漏了过去；而且只扫了 `keys.json`，
-没扫 `keys.macos.json`。
+- [x] Rust i18n 扫描不再被生产代码中的 `#[cfg(test)]` 辅助函数提前截断，并新增
+      `ensure!`/`bail!`/`.context(`/`hint:` sink。
+- [x] JS 门禁覆盖 `label()` 的 key 存在性与 fallback 一致性。
+- [x] Win98 回归测试：raw 保留 `&`、菜单访问键来自译文/显式编号、无键字面量。
+- [x] worktree 脚本测试补 Windows 30 秒超时；补终端结束原因/更新提示稳定性/
+      英文状态与 mod 分组测试。
 
-### 复核后撤销的怀疑项（当前实现是对的）
-- `settings.system`（「跟随系统」）与 `settings.notification_system`（「系统」）：
-  上一轮已拆开，现在是对的。
-- `win98.rename` 的省略号：中文用 `…` 而英文原文是 `...`，这是正确的本地化写法。
-- `win98.contents` 英文全大写 `CONTENTS`：Win98 帮助窗口的标题，zh 是「目录」，对的。
-- `group.Agent` / `group.Mod` 中文仍是英文：产品术语，保留是对的。
-- 904 处 `tr(key, fallback)` 的 fallback 与 en-US 逐字相同；全部占位符都传齐；
-  `layout.option.main.pane_gaps.choice.{4,8,12}` 缺键是对的——它们的标签是数字。
+## 阶段 3：验证
 
-## 阶段 3：修复
-
-- [x] **B1**：`mirror_sync.rs` 的三条 `Undecodable` 改回英文常量
-      （`PROTOCOL_CANNOT_READ_LAYOUT` / `PROTOCOL_LAYOUT_NO_VERSION` /
-      `PROTOCOL_LAYOUT_WRITE_NO_VERSION`）
-- [x] **B2**：`window.rs` 的机器 `reason` 改回英文
-      （`PROTOCOL_MACHINE_NEEDS_UPDATE` / `PROTOCOL_MACHINE_NEEDS_LOGIN` / `is {state}`）；
-      界面上的状态仍由侧栏与欢迎页自己翻译
-- [x] **B3**：补 5 条 `help.action.*` 键（en + zh）
-- [x] **B4**：门禁新增「命令名本身要有键」的用例，两个 keys 文件都扫
-- [x] 清理：随之失效的 6 条 locale 键与 `machine_state()` 一并删除
-
-## 阶段 4：验证与交付
-
-- [x] Bun 全量：288 通过 / 0 失败（基线 287，+1）
-- [x] Rust `herdr-app --bins`：690 通过 / 0 失败 / 2 忽略
-- [x] Rust `api_lock`：2 通过
-- [x] `bun scripts/docs.ts check`：通过
+- [x] Rust i18n 门禁：11/11，连跑 3 轮均通过
+- [x] Rust `herdr-app --bins` 全量：712 passed / 0 failed / 2 ignored
+- [x] `api_lock`：2 passed / 0 failed / 2 ignored
+- [x] Bun `test:scripts` 全量（含 `sh` 的 PATH）：298 passed / 0 failed
 - [x] `cargo build --locked`：通过
-- [x] 端到端：`herdr-app feedback` 在 `locale: zh-CN` 下显示中文、`en-US` 下显示英文
-- [x] 端到端：`herdr-app check` 验证命名空间导入可用、具名导入缺导出时是链接错误
-- [x] CHANGELOG / lessons 更新
+- [x] `bun scripts/docs.ts check`：5 个页面通过
+- [x] CLI 冒烟：`feedback` 在 zh-CN/en-US 分别输出对应语言，`check defaults/mods/picker` 通过
 
 ## 关键决策
 
-### 协议里的文本走常量，不走翻译
-凡是进 `{"error": "..."}` 的文本都保持英文：`self.fail(...)` 之外，
-`require_document()` 回的两条路（布局读取失败、机器状态）也要走常量。
-界面上的同一信息（toast 标题、侧栏状态、欢迎页）另用翻译键。
-
-### 门禁扫两个 keys 文件
-`defaults/keys.json` 与 `defaults/keys.macos.json` 绑定的命令不同：
-macOS 独有的 `app.quit` / `app.hide` / `app.hide_others` / `window.minimize` /
-`terminal.select_all` 只在后者里。只扫一个文件就会漏。
+- 协议与命令错误正文保持英文：Agent 会解析 `{"error": "..."}`；只在人界面展示
+  译文标题与本地化说明，不把协议串翻译。
+- 上游正式发布说明的历史英文条目属于归档内容；本轮翻译了当前及近期
+  0.1.19–0.1.21 节，更新说明界面文字保持中文化。
+- 随应用发布的默认 mod 与当前应用版本绑定；第三方/克隆 mod 如需在旧版 Herdr
+  加载，按文档使用命名空间导入并回退。

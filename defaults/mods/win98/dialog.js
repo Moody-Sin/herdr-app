@@ -19,7 +19,7 @@ import {
 } from "herdr";
 import {
   C, ASSETS, FONT, DOS, unit, root, win, bevel, button, field, well, label, plain, icon, programIcon, sfx, perform, etch,
-  scale, gradient, openDialog, dosPath, setApp, tr,
+  scale, gradient, openDialog, dosPath, setApp, tr, statusLabel,
 } from "./kit.js";
 import { userName } from "./taskbar.js";
 
@@ -299,7 +299,7 @@ export default class Dialog {
     ).w_full();
   }
 
-  radio(u, id, text, on, fn) {
+  radio(u, id, text, on, fn, o = {}) {
     const dot = image(`${ASSETS}/icons/radio-${on ? "on" : "off"}.svg`).flex_none().w(u(12)).h(u(12));
     return h_flex()
       .id(`radio-${id}`)
@@ -310,7 +310,7 @@ export default class Dialog {
         cx.notify();
       })
       .child(dot)
-      .child(label(text));
+      .child(label(text, o));
   }
 
   check(u, id, text, on, fn) {
@@ -356,7 +356,7 @@ export default class Dialog {
               .gap(u(10))
               .flex_wrap()
               .children([null, ...this.machines.map((m) => m.name)].map((m, i) =>
-                this.radio(u, `m${i}`, m ?? tr("win98.this_computer", "This computer"), this.machine === m, () => (this.machine = m)),
+                this.radio(u, `m${i}`, m ?? tr("win98.this_computer", "This computer"), this.machine === m, () => (this.machine = m), m === null ? {} : { raw: true, noAccess: true }),
               )),
           )
       : null;
@@ -532,7 +532,7 @@ export default class Dialog {
               cx.notify();
             })
             .child(programIcon(u, t.program, 16))
-            .child(div().flex_1().truncate().child(`${t.name}${t.status ? ` (${t.status})` : ""}`))
+            .child(div().flex_1().truncate().child(`${t.name}${t.status ? ` (${statusLabel(t.status)})` : ""}`))
             .child(div().text_color(i === this.sel ? C.selectText : C.gray).child(t.address)),
         ),
       );
@@ -752,7 +752,7 @@ export default class Dialog {
                 .px(u(1))
                 .text_center()
                 .when(i === this.sel, (el) => el.bg(C.select).text_color(C.selectText))
-                .child(label(it.label, { raw: it.raw })),
+                .child(label(it.label, { raw: it.raw, noAccess: it.noAccess })),
             ),
         ),
       );
@@ -776,6 +776,7 @@ export default class Dialog {
     const items = spaces().map((s, i) => ({
       label: `${s.name} (${letters[i] ?? "Z"}:)`,
       raw: true,
+      noAccess: true,
       icon: s.machine ? "netdrive" : "drive",
       act: { run: ["space.select", { id: s.id }] },
     }));
@@ -791,6 +792,7 @@ export default class Dialog {
       ...this.machines.map((m) => ({
         label: m.name,
         raw: true,
+        noAccess: true,
         icon: "computer",
         act: { dialog: { kind: "prompt", title: tr("win98.new_space_on", "New Space on {name}", { name: m.name }), text: tr("win98.type_new_space_on", "Type a name for the new space on {name}:", { name: m.name }), icon: "netdrive", command: { name: "space.new", args: { machine: m.name } } } },
       })),

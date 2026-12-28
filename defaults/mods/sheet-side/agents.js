@@ -54,10 +54,10 @@ function labelsFor(list) {
 
 function age(ms) {
   const minutes = Math.floor(ms / 60000);
-  if (minutes < 1) return "<1m";
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1) return tr("time.less_than_minute", "<1m");
+  if (minutes < 60) return tr("time.minutes", "{count}m", { count: minutes });
   const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+  return hours < 24 ? tr("time.hours", "{count}h", { count: hours }) : tr("time.days", "{count}d", { count: Math.floor(hours / 24) });
 }
 
 function appIcon(program, size, t) {
