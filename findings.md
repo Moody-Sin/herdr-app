@@ -26,7 +26,8 @@
    翻译且搜索包含可见译名；终端默认名称 `shell`、`detached`、Win98 状态与
    DOS 标签、相对时间单位全部接入 locale。
 6. **热切换**：SSH 兜底提示改函数按渲染取词；设置页切换语言后重建字体搜索
-   InputState；更新 pill 使用稳定 key。
+   InputState；常驻 Changes 面板在轮询检测译文变化并重建提交信息 InputState；
+   更新 pill 使用稳定 key。
 
 ### 翻译质量
 

@@ -96,20 +96,33 @@ function diffRows(lines) {
 export default class Changes extends View {
   init(_props, cx) {
     this.files = []; this.rows = []; this.longest = 0; this.gutterChars = 4; this.message = ""; this.handle = cx.focus_handle();
-    this.input = InputState.new({ placeholder: tr("changes.commit_message", "Commit message") });
-    this.input.on("change", (_e, cx) => {
-      const hadMessage = Boolean(this.message.trim());
-      this.message = this.input.value();
-      if (hadMessage !== Boolean(this.message.trim())) cx.notify();
-    });
-    this.input.on("submit", (_e, cx) => this.commit(cx));
-    this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
-    this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
+    this.placeholder = tr("changes.commit_message", "Commit message");
+    this.input = this.makeInput();
     this.refresh(cx);
     cx.timer.every(500, cx => this.refreshIfDue(cx));
   }
 
+  makeInput(value = this.message) {
+    const input = InputState.new({ value, placeholder: this.placeholder });
+    input.on("change", (_e, cx) => {
+      const hadMessage = Boolean(this.message.trim());
+      this.message = input.value();
+      if (hadMessage !== Boolean(this.message.trim())) cx.notify();
+    });
+    input.on("submit", (_e, cx) => this.commit(cx));
+    input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
+    input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
+    return input;
+  }
+
   refreshIfDue(cx) {
+    const placeholder = tr("changes.commit_message", "Commit message");
+    if (placeholder !== this.placeholder) {
+      this.placeholder = placeholder;
+      const value = this.input.value();
+      this.message = value;
+      this.input = this.makeInput(value);
+    }
     const active = window()?.active !== false, context = this.context;
     const refocused = active && this.windowActive === false;
     this.windowActive = active;
